@@ -14,6 +14,8 @@
       --primary-hover: #1e40af;
       --save: #059669;
       --save-hover: #047857;
+      --purple: #6d28d9;
+      --purple-hover: #5b21b6;
       --border: #cbd5e1;
       --ok-bg: #ecfdf5;
       --ok-border: #10b981;
@@ -31,7 +33,7 @@
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
-    .container { max-width: 1020px; margin: 0 auto; }
+    .container { max-width: 1040px; margin: 0 auto; }
 
     header { text-align: center; margin-bottom: 18px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; color: #0f172a; }
@@ -79,6 +81,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       border-bottom: 1px solid #e2e8f0;
       padding-bottom: 8px;
@@ -149,32 +152,23 @@
       margin-top: 14px;
       flex-wrap: wrap;
     }
-    .btn-primary {
+    .btn-primary, .btn-save, .btn-purple {
       flex: 1;
-      min-width: 160px;
-      padding: 12px 16px;
+      min-width: 150px;
+      padding: 12px 14px;
       border: none;
       border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 600;
       cursor: pointer;
-      background: var(--primary);
       color: #fff;
     }
+    .btn-primary { background: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-save {
-      flex: 1;
-      min-width: 160px;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      background: var(--save);
-      color: #fff;
-    }
+    .btn-save { background: var(--save); }
     .btn-save:hover { background: var(--save-hover); }
+    .btn-purple { background: var(--purple); }
+    .btn-purple:hover { background: var(--purple-hover); }
     .btn-secondary {
       padding: 11px 16px;
       border: none;
@@ -246,12 +240,17 @@
       border-radius: 8px;
     }
     .draft-box textarea {
-      min-height: 175px;
+      min-height: 210px;
       font-family: "Segoe UI", Tahoma, sans-serif;
       font-size: 0.86rem;
       line-height: 1.45;
       margin-top: 6px;
       color: #0f172a;
+    }
+
+    .batch-card {
+      border-color: #c4b5fd;
+      background: #faf5ff;
     }
 
     .tag-ok { color: #065f46; font-weight: 700; }
@@ -268,7 +267,7 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      .presets, .actions, .no-print, #historyCard, footer { display: none !important; }
+      .presets, .actions, .no-print, #historyCard, #batchCard, footer { display: none !important; }
     }
   </style>
 </head>
@@ -468,9 +467,36 @@
       </div>
 
       <div class="actions">
-        <button class="btn-primary" onclick="kontrolEt(false)">🔍 Kontrol Et</button>
-        <button class="btn-save" id="btnKaydet" onclick="kontrolEt(true)">💾 Kaydet</button>
+        <button class="btn-primary" onclick="kontrolEt('check')">🔍 Kontrol Et</button>
+        <button class="btn-purple" onclick="kontrolEt('addBatch')">➕ Toplu Yazıya Ekle</button>
+        <button class="btn-save" id="btnKaydet" onclick="kontrolEt('save')">💾 Kaydet</button>
         <button class="btn-secondary" onclick="temizle()">Temizle</button>
+      </div>
+    </div>
+
+    <!-- TOPLU AKTARMA (AYNI YAZIDA ÇOKLU GİRİŞ / ÇIKIŞ) -->
+    <div class="card batch-card no-print" id="batchCard" style="display:none;">
+      <h2>
+        <span>📄 Toplu Yazı Sepeti (<span id="batchCount">0</span> kalem) — Toplam: <span id="batchTotal">0,00 TL</span></span>
+        <span style="display:flex; gap:8px;">
+          <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="topluMetinOlustur()">📝 Toplu Karar / Olur Metni Oluştur</button>
+          <button class="btn-small btn-danger" onclick="sepetiTemizle()">Sepeti Boşalt</button>
+        </span>
+      </h2>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Çıkan (Kaynak)</th>
+              <th>Giren (Hedef)</th>
+              <th>Tutar (TL)</th>
+              <th>Yetki</th>
+              <th style="width:70px;">Sil</th>
+            </tr>
+          </thead>
+          <tbody id="batchBody"></tbody>
+        </table>
       </div>
     </div>
 
@@ -513,6 +539,7 @@
   <script>
     const STORAGE_KEY = 'kandira_butce_aktarma_gecmis_v1';
     let duzenlenenIndex = null;
+    let topluListe = [];
 
     const ekoIsimleri = {
       '01': 'Personel Giderleri',
@@ -528,6 +555,17 @@
 
     function parcala(kod) {
       return kod.trim().split('.').filter(Boolean);
+    }
+
+    function parseTutar(str) {
+      if (!str) return 0;
+      const temiz = String(str).replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
+      const sayi = parseFloat(temiz);
+      return isNaN(sayi) ? 0 : sayi;
+    }
+
+    function formatTutar(num) {
+      return num.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function guncelleArayuz() {
@@ -609,7 +647,7 @@
         document.getElementById('dstEko').value = '01.02.10.01';
       }
       guncelleArayuz();
-      kontrolEt(false);
+      kontrolEt('check');
     }
 
     function temizle() {
@@ -657,7 +695,6 @@
       const item = list[index];
       if (!item) return;
 
-      // Eğer eski sürüm kaydıysa tertipten parçala, yeniyse doğrudan form verilerini doldur
       if (item.formData) {
         const f = item.formData;
         document.getElementById('srcKur').value = f.srcKur || '';
@@ -735,6 +772,116 @@
       `).join('');
     }
 
+    function sepetiCiz() {
+      const card = document.getElementById('batchCard');
+      if (!topluListe.length) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = 'block';
+      document.getElementById('batchCount').textContent = topluListe.length;
+      const toplam = topluListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
+      document.getElementById('batchTotal').textContent = formatTutar(toplam) + ' TL';
+
+      document.getElementById('batchBody').innerHTML = topluListe.map((item, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${item.srcTertip}</td>
+          <td>${item.dstTertip}</td>
+          <td>${item.tutar || '-'}</td>
+          <td class="tag-${item.durum}">${item.yetki}</td>
+          <td><button class="btn-small btn-danger" onclick="sepettenSil(${idx})">Sil</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function sepettenSil(idx) {
+      topluListe.splice(idx, 1);
+      sepetiCiz();
+    }
+
+    function sepetiTemizle() {
+      if (confirm('Toplu yazı sepetindeki tüm kalemleri silmek istiyor musunuz?')) {
+        topluListe = [];
+        sepetiCiz();
+      }
+    }
+
+    function enUstYetkiBul(liste) {
+      if (liste.some(i => i.yetki.includes('Meclis'))) return { yetki: 'Belediye Meclisi Kararı', level: 'warn' };
+      if (liste.some(i => i.yetki.includes('Encümen'))) return { yetki: 'Belediye Encümeni Kararı', level: 'ok' };
+      if (liste.some(i => i.yetki.includes('Üst Yönetici'))) return { yetki: 'Üst Yönetici (Belediye Başkanı) Onayı', level: 'ok' };
+      return { yetki: 'Onaya Gerek Yok', level: 'info' };
+    }
+
+    function topluMetinOlustur() {
+      if (!topluListe.length) return;
+      const bugun = new Date().toLocaleDateString('tr-TR');
+      const toplam = topluListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
+      const hasMd36 = topluListe.some(i => !i.isYedekKaynak);
+      const hasMd38 = topluListe.some(i => i.isYedekKaynak);
+      const hasYeniTertip = topluListe.some(i => i.yeniTertip);
+      const ustYetki = enUstYetkiBul(topluListe);
+
+      let mevzuatIfadesi = '';
+      if (hasMd36 && hasMd38) {
+        mevzuatIfadesi = 'Mahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 36 ncı maddesi (RG-24/9/2024-32672 ile güncel) ve 38 inci maddesi (Yedek Ödenek) kapsamında';
+      } else if (hasMd38) {
+        mevzuatIfadesi = 'Mahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 38 inci maddesi (Yedek Ödenek) kapsamında';
+      } else {
+        mevzuatIfadesi = 'Mahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 36 ncı maddesi (RG-24/9/2024-32672 ile güncel) kapsamında';
+      }
+
+      const satirMetinleri = topluListe.map((item, idx) => {
+        const tutarYazi = item.tutar ? `${item.tutar} TL` : '[TUTAR] TL';
+        const gerekceYazi = item.aciklama ? ` — Gerekçe: ${item.aciklama}` : '';
+        const ekNot = item.yeniTertip ? ' (yeni tertip açılarak)' : '';
+        return `${idx + 1}) Çıkan (Kaynak): ${item.srcTertip}\n   Giren (Hedef): ${item.dstTertip}${ekNot}\n   Tutar: ${tutarYazi}${gerekceYazi}`;
+      }).join('\n\n');
+
+      const yeniTertipSon = hasYeniTertip ? ' (ve gerekiyorsa yeni tertip açma/ödeme esasları tespitinin)' : '';
+
+      const kararMetni = `T.C.\nKANDIRA BELEDİYE BAŞKANLIĞI\nMali Hizmetler Müdürlüğü\n\nTarih: ${bugun}\nKonu: Toplu Ödenek Aktarması (${ustYetki.yetki})\n\n${mevzuatIfadesi}; aşağıda tertipleri ve tutarları belirtilen toplam ${formatTutar(toplam)} TL tutarındaki ödenek aktarma talepleri incelenmiştir:\n\n${satirMetinleri}\n\nYapılan ön mali kontrol sonucunda yukarıda belirtilen ${topluListe.length} kalem aktarma işleminin mevzuata uygun olduğu görülmüş olup, söz konusu aktarmaların${yeniTertipSon} ${ustYetki.yetki} ile yapılması hususunu onaylarınıza/tensiplerinize arz ederim.`;
+
+      const box = document.getElementById('resultBox');
+      box.style.display = 'block';
+      box.className = 'result ' + ustYetki.level;
+
+      const tabloSatirlari = topluListe.map((item, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${item.srcTertip}</td>
+          <td>${item.dstTertip}</td>
+          <td>${item.tutar || '-'}</td>
+          <td>${item.yetki}</td>
+        </tr>
+      `).join('');
+
+      box.innerHTML = `
+        <h3>📄 Toplu Yazı Hazır (${topluListe.length} Kalem — Yetki: ${ustYetki.yetki})</h3>
+        <table class="summary-table">
+          <thead>
+            <tr><th>#</th><th>Çıkan Tertip</th><th>Giren Tertip</th><th>Tutar (TL)</th><th>Kalem Yetkisi</th></tr>
+          </thead>
+          <tbody>${tabloSatirlari}</tbody>
+          <tfoot>
+            <tr><th colspan="3" style="text-align:right;">TOPLAM TUTAR:</th><th colspan="2">${formatTutar(toplam)} TL</th></tr>
+          </tfoot>
+        </table>
+        <div class="draft-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong>Toplu Karar / Olur Metni Taslağı (EBYS'ye Kopyalanabilir)</strong>
+            <div class="no-print" style="display:flex; gap:6px;">
+              <button class="btn-small" onclick="metinKopyala()">📋 Metni Kopyala</button>
+              <button class="btn-small" onclick="window.print()">🖨️ Yazdır / PDF</button>
+            </div>
+          </div>
+          <textarea id="kararMetni" readonly>${kararMetni}</textarea>
+        </div>
+      `;
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     function csvIndir() {
       const list = gecmisGetir();
       if (!list.length) {
@@ -763,7 +910,7 @@
       });
     }
 
-    function kontrolEt(kaydet = false) {
+    function kontrolEt(mod = 'check') {
       const srcKur = document.getElementById('srcKur').value.trim();
       const srcProg = document.getElementById('srcProg').value.trim();
       const srcFin = document.getElementById('srcFin').value;
@@ -966,7 +1113,7 @@
 
       box.innerHTML = `<h3>${baslik}</h3>${tablo}${liste}${kararHtml}`;
 
-      if (kaydet) {
+      if (mod === 'save') {
         gecmisKaydet({
           tarih: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
           srcTertip,
@@ -984,6 +1131,23 @@
             chkYedekYeniTertip, chkYedekOzelAmac, chkYedekAmacUygun
           }
         });
+      } else if (mod === 'addBatch') {
+        if (durum === 'err') {
+          alert('Bu kalem mevzuata göre yapılamadığı için toplu yazı sepetine eklenmedi.');
+          return;
+        }
+        topluListe.push({
+          srcTertip,
+          dstTertip,
+          tutar,
+          durum,
+          yetki,
+          aciklama,
+          isYedekKaynak,
+          yeniTertip: chkYedekYeniTertip
+        });
+        sepetiCiz();
+        document.getElementById('batchCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
