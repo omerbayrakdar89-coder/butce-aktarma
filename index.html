@@ -200,7 +200,7 @@
       margin-bottom: 16px;
       padding: 18px;
       border-radius: 12px;
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       display: none;
     }
     .result.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
@@ -208,7 +208,35 @@
     .result.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
     .result.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
 
-    .result h3 { margin: 0 0 10px; font-size: 1.12rem; }
+    /* BÜYÜK YETKİ ROZETİ */
+    .decision-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      background: #fff;
+      border: 2px solid currentColor;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .decision-banner .decision-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      opacity: 0.85;
+      margin-bottom: 4px;
+    }
+    .decision-banner .decision-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .result h3 { margin: 0 0 10px; font-size: 1.05rem; }
     .result ul { margin: 10px 0 0; padding-left: 20px; }
     .result li { margin-bottom: 6px; font-size: 0.92rem; line-height: 1.45; }
 
@@ -275,12 +303,12 @@
   <div class="container">
     <header>
       <h1>Kandıra Belediyesi Bütçe Aktarma Kontrol Aracı</h1>
-      <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 & Madde 38 (Yedek Ödenek)</strong></p>
+      <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 &amp; Madde 38 (Yedek Ödenek)</strong></p>
     </header>
 
     <div class="presets no-print">
       <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Üst Yönetici (Eko 2. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Başkan Oluru (Eko 2. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('encumen')">Encümen (Program 2. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('meclis')">Meclis (Program 1. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('yedek_odenek')">Yedek Ödenekten (09)</button>
@@ -474,6 +502,9 @@
       </div>
     </div>
 
+    <!-- SONUÇ VE KARAR METNİ ALANI (KONTROL ET'İN HEMEN ALTINDA) -->
+    <div id="resultBox" class="result"></div>
+
     <!-- TOPLU AKTARMA (AYNI YAZIDA ÇOKLU GİRİŞ / ÇIKIŞ) -->
     <div class="card batch-card no-print" id="batchCard" style="display:none;">
       <h2>
@@ -499,9 +530,6 @@
         </table>
       </div>
     </div>
-
-    <!-- SONUÇ VE KARAR METNİ ALANI -->
-    <div id="resultBox" class="result"></div>
 
     <!-- GEÇMİŞ KONTROLLER VE CSV AKTARIMI -->
     <div class="card" id="historyCard">
@@ -808,10 +836,10 @@
     }
 
     function enUstYetkiBul(liste) {
-      if (liste.some(i => i.yetki.includes('Meclis'))) return { yetki: 'Belediye Meclisi Kararı', level: 'warn' };
-      if (liste.some(i => i.yetki.includes('Encümen'))) return { yetki: 'Belediye Encümeni Kararı', level: 'ok' };
-      if (liste.some(i => i.yetki.includes('Üst Yönetici'))) return { yetki: 'Üst Yönetici (Belediye Başkanı) Onayı', level: 'ok' };
-      return { yetki: 'Onaya Gerek Yok', level: 'info' };
+      if (liste.some(i => i.yetki.includes('Meclis'))) return { yetki: 'Belediye Meclisi Kararı', kisa: 'MECLİS', level: 'warn' };
+      if (liste.some(i => i.yetki.includes('Encümen'))) return { yetki: 'Belediye Encümeni Kararı', kisa: 'ENCÜMEN', level: 'ok' };
+      if (liste.some(i => i.yetki.includes('Başkan') || i.yetki.includes('Üst Yönetici'))) return { yetki: 'Başkan Oluru', kisa: 'BAŞKAN OLURU', level: 'ok' };
+      return { yetki: 'Onaya Gerek Yok', kisa: 'ONAYA GEREK YOK', level: 'info' };
     }
 
     function topluMetinOlustur() {
@@ -858,7 +886,11 @@
       `).join('');
 
       box.innerHTML = `
-        <h3>📄 Toplu Yazı Hazır (${topluListe.length} Kalem — Yetki: ${ustYetki.yetki})</h3>
+        <div class="decision-banner">
+          <div class="decision-label">Toplu Yazı Yetkili Makamı</div>
+          <div class="decision-value">${ustYetki.kisa}</div>
+        </div>
+        <h3>📄 Toplu Yazı Hazır (${topluListe.length} Kalem)</h3>
         <table class="summary-table">
           <thead>
             <tr><th>#</th><th>Çıkan Tertip</th><th>Giren Tertip</th><th>Tutar (TL)</th><th>Kalem Yetkisi</th></tr>
@@ -942,6 +974,7 @@
       if (!srcKur || !srcProg || !srcFin || !srcEko || !dstKur || !dstProg || !dstFin || !dstEko) {
         box.classList.add('err');
         box.innerHTML = '<h3>⚠️ Eksik Bilgi</h3><p>Lütfen kaynak ve hedef tertiplerin kurumsal, program, finansman ve ekonomik kodlarını eksiksiz seçip girin.</p>';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
       }
 
@@ -963,8 +996,8 @@
       const dstTertip = `${dstKur}.${dstProg}.${dstFin}.${dstEko}`;
 
       let durum = 'ok';
-      let baslik = '';
       let yetki = '';
+      let kisaKarar = '';
       let notlar = [];
       let kararMetni = '';
 
@@ -1037,7 +1070,8 @@
           : '';
 
         if (isYedekKaynak) {
-          yetki = 'Belediye Encümeni Kararı (Madde 38)';
+          yetki = 'Encümen Kararı (Madde 38)';
+          kisaKarar = 'ENCÜMEN';
           durum = 'ok';
           const yeniTertipIfadesi = chkYedekYeniTertip
             ? `bütçede tertibi bulunmayan zorunlu hizmete ilişkin yeni açılacak ${dstTertip} tertibine`
@@ -1045,43 +1079,47 @@
           kararMetni = `T.C.\nKANDIRA BELEDİYE BAŞKANLIĞI\nMali Hizmetler Müdürlüğü\n\nTarih: ${bugun}\nKonu: Yedek Ödenekten Aktarma (${yetki})\n\nMahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 38 inci maddesi kapsamında; bütçenin ${srcTertip} (Yedek Ödenek) tertibinden ${tutarYazi} tutarındaki ödeneğin, ${yeniTertipIfadesi} aktarılması hususu${gerekceYazi} incelenmiştir.${sartliSerh}\n\nYapılan ön mali kontrol sonucunda işlemin mevzuata uygun olduğu görülmüş olup, söz konusu aktarmanın (ve gerekiyorsa tertip açma/ödeme esasları tespitinin) Belediye Encümeni Kararı ile yapılması hususunu tensiplerinize arz ederim.`;
         } else {
           if (prog1Degisti) {
-            yetki = 'Belediye Meclisi Kararı';
+            yetki = 'Meclis Kararı';
+            kisaKarar = 'MECLİS';
             durum = 'warn';
             notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>1. düzeyleri arasında</strong> aktarma <strong>Meclis Kararı</strong> ile yapılır.');
           } else if (prog2Degisti) {
-            yetki = 'Belediye Encümeni Kararı';
+            yetki = 'Encümen Kararı';
+            kisaKarar = 'ENCÜMEN';
             durum = 'ok';
             notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>2. düzeyleri arasında</strong> aktarma <strong>Encümen Kararı</strong> ile yapılır.');
           } else if (eko1Degisti || eko2Degisti || kurDegisti) {
-            yetki = 'Üst Yönetici (Belediye Başkanı) Onayı';
+            yetki = 'Başkan Oluru';
+            kisaKarar = 'BAŞKAN OLURU';
             durum = 'ok';
-            notlar.push('<strong>Madde 36/2:</strong> Program 1. ve 2. düzey aynı kalarak, ekonomik sınıflandırmanın <strong>2. düzeyine kadar</strong> yapılan aktarmalar <strong>Üst Yönetici Onayı</strong> ile yapılır.');
+            notlar.push('<strong>Madde 36/2:</strong> Program 1. ve 2. düzey aynı kalarak, ekonomik sınıflandırmanın <strong>2. düzeyine kadar</strong> yapılan aktarmalar <strong>Başkan Oluru (Üst Yönetici Onayı)</strong> ile yapılır.');
           } else if (eko34Only) {
             yetki = 'Onaya Gerek Yok';
+            kisaKarar = 'ONAYA GEREK YOK';
             durum = 'info';
             notlar.push('<strong>Madde 36/2:</strong> Ekonomik sınıflandırmanın <strong>3. ve 4. düzeyleri bütçeleşme düzeyi olmadığından</strong> onay gerekmez.');
           } else {
             yetki = 'Değişiklik Yok';
+            kisaKarar = 'DEĞİŞİKLİK YOK';
             durum = 'info';
             notlar.push('Kaynak ve hedef tertip birebir aynıdır.');
           }
 
           kararMetni = `T.C.\nKANDIRA BELEDİYE BAŞKANLIĞI\nMali Hizmetler Müdürlüğü\n\nTarih: ${bugun}\nKonu: Ödenek Aktarması (${yetki})\n\nMahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 36 ncı maddesi (RG-24/9/2024-32672 ile güncel) kapsamında; bütçenin ${srcTertip} tertibinde kullanılmayacağı anlaşılan ${tutarYazi} tutarındaki ödeneğin, ihtiyaç duyulan ${dstTertip} tertibine aktarılması hususu${gerekceYazi} incelenmiştir.${sartliSerh}\n\nYapılan ön mali kontrol sonucunda işlemin mevzuata uygun olduğu görülmüş olup, söz konusu aktarmanın ${yetki} ile yapılması hususunu onaylarınıza/tensiplerinize arz ederim.`;
         }
-      }
-
-      if (durum === 'err') {
-        baslik = isYedekKaynak ? '❌ Bu Yedek Ödenek Aktarması Yapılamaz (Madde 38)' : '❌ Bu Aktarma Yapılamaz (Madde 36)';
-        yetki = 'Yapılamaz';
-      } else if (durum === 'info') {
-        baslik = 'ℹ️ ' + yetki;
-      } else if (durum === 'warn') {
-        baslik = '⚠️ Aktarma Yapılabilir (' + yetki + ')';
       } else {
-        baslik = '✅ Aktarma Yapılabilir (' + yetki + ')';
+        kisaKarar = 'YAPILAMAZ';
+        yetki = 'Yapılamaz';
       }
 
       box.classList.add(durum);
+
+      const decisionBanner = `
+        <div class="decision-banner">
+          <div class="decision-label">Yetkili Makam / Sonuç</div>
+          <div class="decision-value">${kisaKarar}</div>
+        </div>
+      `;
 
       const tablo = `
         <table class="summary-table">
@@ -1111,7 +1149,8 @@
         </div>
       ` : '';
 
-      box.innerHTML = `<h3>${baslik}</h3>${tablo}${liste}${kararHtml}`;
+      box.innerHTML = `${decisionBanner}${tablo}${liste}${kararHtml}`;
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
       if (mod === 'save') {
         gecmisKaydet({
