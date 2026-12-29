@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kandıra Belediyesi - Bütçe Aktarma (Münakale) Kontrol Aracı</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --save: #059669;
+      --save-hover: #047857;
+      --border: #cbd5e1;
+      --ok-bg: #ecfdf5;
+      --ok-border: #10b981;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #ef4444;
+      --err-text: #991b1b;
+      --info-bg: #eff6ff;
+      --info-border: #3b82f6;
+      --info-text: #1e40af;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1020px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 18px; }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; color: #0f172a; }
+    header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      justify-content: center;
+    }
+    .preset-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: #cbd5e1; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 740px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
+
+    .badge-src { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
+    .badge-dst { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
+    .edit-banner {
+      display: none;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15); }
+    .hint { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 16px;
+    }
+    @media (max-width: 740px) {
+      .checkbox-grid { grid-template-columns: 1fr; }
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.87rem;
+      line-height: 1.35;
+    }
+    .checkbox-row input { width: auto; margin-top: 2px; }
+
+    .sub-option {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      display: none;
+    }
+    .sub-option.yedek-box {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      flex: 1;
+      min-width: 160px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-save {
+      flex: 1;
+      min-width: 160px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--save);
+      color: #fff;
+    }
+    .btn-save:hover { background: var(--save-hover); }
+    .btn-secondary {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-small {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-small:hover { background: #f1f5f9; }
+    .btn-edit { color: #1d4ed8; border-color: #bfdbfe; }
+    .btn-edit:hover { background: #eff6ff; }
+    .btn-danger { color: #b91c1c; border-color: #fecaca; }
+    .btn-danger:hover { background: #fef2f2; }
+
+    .result {
+      margin-bottom: 16px;
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .result.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .result.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .result.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+    .result.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+
+    .result h3 { margin: 0 0 10px; font-size: 1.12rem; }
+    .result ul { margin: 10px 0 0; padding-left: 20px; }
+    .result li { margin-bottom: 6px; font-size: 0.92rem; line-height: 1.45; }
+
+    .summary-table, .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.83rem;
+      background: rgba(255,255,255,0.85);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .summary-table th, .summary-table td,
+    .history-table th, .history-table td {
+      border: 1px solid rgba(0,0,0,0.1);
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    .summary-table th, .history-table th { background: rgba(0,0,0,0.04); font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .row-actions { display: flex; gap: 5px; white-space: nowrap; }
+
+    .draft-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(255,255,255,0.9);
+      border: 1px solid rgba(0,0,0,0.15);
+      border-radius: 8px;
+    }
+    .draft-box textarea {
+      min-height: 175px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      margin-top: 6px;
+      color: #0f172a;
+    }
+
+    .tag-ok { color: #065f46; font-weight: 700; }
+    .tag-warn { color: #92400e; font-weight: 700; }
+    .tag-err { color: #991b1b; font-weight: 700; }
+    .tag-info { color: #1e40af; font-weight: 700; }
+
+    footer {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .presets, .actions, .no-print, #historyCard, footer { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Kandıra Belediyesi Bütçe Aktarma Kontrol Aracı</h1>
+      <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 & Madde 38 (Yedek Ödenek)</strong></p>
+    </header>
+
+    <div class="presets no-print">
+      <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Üst Yönetici (Eko 2. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('encumen')">Encümen (Program 2. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('meclis')">Meclis (Program 1. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('yedek_odenek')">Yedek Ödenekten (09)</button>
+      <button class="preset-btn" onclick="ornekYukle('personel_ici')">Personel ↔ Personel</button>
+    </div>
+
+    <div class="edit-banner no-print" id="editBanner">
+      <span>✏️ <strong>Düzenleme Modu:</strong> Seçtiğiniz geçmiş kaydı düzenliyorsunuz. Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.</span>
+      <button class="btn-small" onclick="duzenlemeIptal()">İptal</button>
+    </div>
+
+    <div class="grid">
+      <!-- KAYNAK TERTİP -->
+      <div class="card" style="margin-bottom: 0;">
+        <h2><span class="badge-src">ÇIKAN</span> Kaynak Tertip</h2>
+        <div class="field">
+          <label for="srcKur">Kurumsal Kod (Müdürlük)</label>
+          <select id="srcKur">
+            <option value="" selected>-- Seçiniz --</option>
+            <option value="41113.02">41113.02</option>
+            <option value="41113.04">41113.04</option>
+            <option value="41113.05">41113.05</option>
+            <option value="41113.06">41113.06</option>
+            <option value="41113.07">41113.07</option>
+            <option value="41113.08">41113.08</option>
+            <option value="41113.09">41113.09</option>
+            <option value="41113.11">41113.11</option>
+            <option value="41113.12">41113.12</option>
+            <option value="41113.13">41113.13</option>
+            <option value="41113.14">41113.14</option>
+            <option value="41113.15">41113.15</option>
+            <option value="41113.16">41113.16</option>
+            <option value="41113.19">41113.19</option>
+            <option value="41113.21">41113.21</option>
+            <option value="41113.22">41113.22</option>
+            <option value="41113.26">41113.26</option>
+            <option value="41113.27">41113.27</option>
+            <option value="41113.34">41113.34</option>
+            <option value="41113.39">41113.39</option>
+            <option value="41113.51">41113.51</option>
+            <option value="41113.52">41113.52</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="srcProg">Program Sınıflandırması</label>
+          <input type="text" id="srcProg" placeholder="Örn: 21.51.136.94" value="" />
+        </div>
+        <div class="field">
+          <label for="srcFin">Finansman Tipi Kodu</label>
+          <select id="srcFin">
+            <option value="" selected>-- Seçiniz --</option>
+            <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
+            <option value="05">05 - Mahalli İdareler</option>
+            <option value="06">06 - Özel Ödenekler</option>
+            <option value="07">07 - Dış Proje Kredileri</option>
+            <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="srcEko">Ekonomik Kod</label>
+          <input type="text" id="srcEko" placeholder="Örn: 03.07.10.90 veya 09.01.10.01" value="" />
+          <div class="hint" id="srcEkoHint"></div>
+        </div>
+      </div>
+
+      <!-- HEDEF TERTİP -->
+      <div class="card" style="margin-bottom: 0;">
+        <h2><span class="badge-dst">GİREN</span> Hedef Tertip</h2>
+        <div class="field">
+          <label for="dstKur">Kurumsal Kod (Müdürlük)</label>
+          <select id="dstKur">
+            <option value="" selected>-- Seçiniz --</option>
+            <option value="41113.02">41113.02</option>
+            <option value="41113.04">41113.04</option>
+            <option value="41113.05">41113.05</option>
+            <option value="41113.06">41113.06</option>
+            <option value="41113.07">41113.07</option>
+            <option value="41113.08">41113.08</option>
+            <option value="41113.09">41113.09</option>
+            <option value="41113.11">41113.11</option>
+            <option value="41113.12">41113.12</option>
+            <option value="41113.13">41113.13</option>
+            <option value="41113.14">41113.14</option>
+            <option value="41113.15">41113.15</option>
+            <option value="41113.16">41113.16</option>
+            <option value="41113.19">41113.19</option>
+            <option value="41113.21">41113.21</option>
+            <option value="41113.22">41113.22</option>
+            <option value="41113.26">41113.26</option>
+            <option value="41113.27">41113.27</option>
+            <option value="41113.34">41113.34</option>
+            <option value="41113.39">41113.39</option>
+            <option value="41113.51">41113.51</option>
+            <option value="41113.52">41113.52</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="dstProg">Program Sınıflandırması</label>
+          <input type="text" id="dstProg" placeholder="Örn: 21.51.136.94" value="" />
+        </div>
+        <div class="field">
+          <label for="dstFin">Finansman Tipi Kodu</label>
+          <select id="dstFin">
+            <option value="" selected>-- Seçiniz --</option>
+            <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
+            <option value="05">05 - Mahalli İdareler</option>
+            <option value="06">06 - Özel Ödenekler</option>
+            <option value="07">07 - Dış Proje Kredileri</option>
+            <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="dstEko">Ekonomik Kod</label>
+          <input type="text" id="dstEko" placeholder="Örn: 03.07.10.90" value="" />
+          <div class="hint" id="dstEkoHint"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TUTAR VE ÖZEL ŞARTLAR -->
+    <div class="card" style="margin-top: 16px;">
+      <div class="grid" style="margin-bottom: 12px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="tutar">Aktarma Tutarı (TL) — Karar metni ve CSV için</label>
+          <input type="text" id="tutar" placeholder="Örn: 5.000.000,00" value="" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="aciklama">Kısa Gerekçe / Açıklama (İsteğe bağlı)</label>
+          <input type="text" id="aciklama" placeholder="Örn: Ödenek yetersizliğinin giderilmesi" value="" />
+        </div>
+      </div>
+
+      <!-- MADDE 38: YEDEK ÖDENEK ÖZEL ALANI -->
+      <div class="sub-option yedek-box" id="yedekBox">
+        <div style="font-weight:700; color:#1e40af; margin-bottom:8px; font-size:0.9rem;">
+          ℹ️ Madde 38 — 09 Yedek Ödenek Aktarması Algılandı (Encümen Yetkili)
+        </div>
+        <label class="checkbox-row" style="margin-bottom:6px;">
+          <input type="checkbox" id="chkYedekYeniTertip" />
+          <span><strong>Madde 38/2:</strong> Bütçede tertibi bulunmayan zorunlu bir hizmet için <strong>yeni tertip açılarak</strong> aktarma yapılacaktır.</span>
+        </label>
+        <label class="checkbox-row" style="margin-bottom:6px;">
+          <input type="checkbox" id="chkYedekOzelAmac" />
+          <span><strong>Madde 38/1:</strong> Bu kaynak, <em>09-Yedek Ödenek dışındaki</em> belirli bir amaç için ayrılmış yedek ödenektir.</span>
+        </label>
+        <label class="checkbox-row" id="yedekAmacUygunRow" style="display:none; margin-left:22px; margin-bottom:0;">
+          <input type="checkbox" id="chkYedekAmacUygun" checked />
+          <span>Aktarma, konulduğu amaca <strong>uygun olarak</strong> kullanılacaktır.</span>
+        </label>
+      </div>
+
+      <label style="margin: 12px 0 8px;">Madde 36 (4. ve 5. Fıkra) Özel Kontrol Durumları:</label>
+      <div class="checkbox-grid">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkAktarilmis" />
+          <span><strong>36/4-b:</strong> Kaynak tertibe daha önce aktarma yapılmıştır.</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkYedektenGelen" />
+          <span><strong>36/4-c:</strong> Kaynak tertibe yedek ödenekten (09) aktarma yapılmıştır.</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkProje" />
+          <span><strong>36/4-ç:</strong> Kaynak tertip projeye bağlı bir yatırım tertibidir.</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkMevzuatYasak" />
+          <span><strong>36/4-d:</strong> Özel mevzuatında aktarma yapılmaması öngörülmüştür.</span>
+        </label>
+      </div>
+
+      <div class="sub-option" id="proje100Box">
+        <label class="checkbox-row" style="margin:0;">
+          <input type="checkbox" id="chkProje100" />
+          <span><strong>Madde 36/5 İstisnası:</strong> Bu projeye dayalı iş <strong>fiziksel olarak %100 gerçekleşmiştir</strong>.</span>
+        </label>
+      </div>
+
+      <div class="sub-option" id="sartliBox">
+        <label class="checkbox-row" style="margin:0;">
+          <input type="checkbox" id="chkSamePurpose" checked />
+          <span><strong>08 - Bağış/Özel Gelir:</strong> Harcama amacı ve bağış şartı değişmemektedir (yalnızca yürütücü müdürlük değişiyor).</span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" onclick="kontrolEt(false)">🔍 Kontrol Et</button>
+        <button class="btn-save" id="btnKaydet" onclick="kontrolEt(true)">💾 Kaydet</button>
+        <button class="btn-secondary" onclick="temizle()">Temizle</button>
+      </div>
+    </div>
+
+    <!-- SONUÇ VE KARAR METNİ ALANI -->
+    <div id="resultBox" class="result"></div>
+
+    <!-- GEÇMİŞ KONTROLLER VE CSV AKTARIMI -->
+    <div class="card" id="historyCard">
+      <h2>
+        <span>Geçmiş Kontroller (<span id="historyCount">0</span>)</span>
+        <span style="display:flex; gap:8px;" class="no-print">
+          <button class="btn-small" onclick="csvIndir()">📥 Excel / CSV İndir</button>
+          <button class="btn-small btn-danger" onclick="gecmisiTemizle()">Tümünü Temizle</button>
+        </span>
+      </h2>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Çıkan Tertip</th>
+              <th>Giren Tertip</th>
+              <th>Tutar (TL)</th>
+              <th>Sonuç / Yetki</th>
+              <th class="no-print" style="width:120px;">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="6" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği Madde 36 (RG-24/9/2024-32672 güncel) &amp; Madde 38 (Yedek Ödenek) esas alınarak hazırlanmıştır.
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kandira_butce_aktarma_gecmis_v1';
+    let duzenlenenIndex = null;
+
+    const ekoIsimleri = {
+      '01': 'Personel Giderleri',
+      '02': 'SGK Devlet Primi Giderleri',
+      '03': 'Mal ve Hizmet Alım Giderleri',
+      '04': 'Faiz Giderleri',
+      '05': 'Cari Transferler',
+      '06': 'Sermaye Giderleri (Yatırım)',
+      '07': 'Sermaye Transferleri',
+      '08': 'Borç Verme',
+      '09': 'Yedek Ödenekler (Madde 38)'
+    };
+
+    function parcala(kod) {
+      return kod.trim().split('.').filter(Boolean);
+    }
+
+    function guncelleArayuz() {
+      const s = parcala(document.getElementById('srcEko').value)[0] || '';
+      const d = parcala(document.getElementById('dstEko').value)[0] || '';
+      document.getElementById('srcEkoHint').textContent = ekoIsimleri[s] ? 'Tür: ' + ekoIsimleri[s] : '';
+      document.getElementById('dstEkoHint').textContent = ekoIsimleri[d] ? 'Tür: ' + ekoIsimleri[d] : '';
+
+      document.getElementById('yedekBox').style.display = (s === '09') ? 'block' : 'none';
+      document.getElementById('yedekAmacUygunRow').style.display =
+        document.getElementById('chkYedekOzelAmac').checked ? 'flex' : 'none';
+
+      document.getElementById('proje100Box').style.display =
+        document.getElementById('chkProje').checked ? 'block' : 'none';
+
+      const sFin = document.getElementById('srcFin').value;
+      const dFin = document.getElementById('dstFin').value;
+      document.getElementById('sartliBox').style.display =
+        (sFin === '08' || dFin === '08') ? 'block' : 'none';
+    }
+
+    ['srcEko', 'dstEko', 'srcFin', 'dstFin', 'chkProje', 'chkYedekOzelAmac'].forEach(id => {
+      document.getElementById(id).addEventListener('input', guncelleArayuz);
+      document.getElementById(id).addEventListener('change', guncelleArayuz);
+    });
+    guncelleArayuz();
+
+    function ornekYukle(tip) {
+      duzenlemeIptal();
+      ['chkAktarilmis','chkYedektenGelen','chkProje','chkProje100','chkMevzuatYasak','chkYedekYeniTertip','chkYedekOzelAmac'].forEach(id => {
+        document.getElementById(id).checked = false;
+      });
+      document.getElementById('chkSamePurpose').checked = true;
+      document.getElementById('chkYedekAmacUygun').checked = true;
+      document.getElementById('srcFin').value = '05';
+      document.getElementById('dstFin').value = '05';
+
+      if (tip === 'eko34') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '03.07.10.01';
+        document.getElementById('dstKur').value = '41113.14';
+        document.getElementById('dstProg').value = '21.51.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'ust_yonetici') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '03.02.10.01';
+        document.getElementById('dstKur').value = '41113.14';
+        document.getElementById('dstProg').value = '21.51.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'encumen') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '03.07.10.90';
+        document.getElementById('dstKur').value = '41113.13';
+        document.getElementById('dstProg').value = '21.52.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'meclis') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '03.07.10.90';
+        document.getElementById('dstKur').value = '41113.13';
+        document.getElementById('dstProg').value = '22.51.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'yedek_odenek') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '09.01.10.01';
+        document.getElementById('dstKur').value = '41113.13';
+        document.getElementById('dstProg').value = '22.51.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'personel_ici') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '01.01.10.01';
+        document.getElementById('dstKur').value = '41113.14';
+        document.getElementById('dstProg').value = '21.51.136.94';
+        document.getElementById('dstEko').value = '01.02.10.01';
+      }
+      guncelleArayuz();
+      kontrolEt(false);
+    }
+
+    function temizle() {
+      duzenlemeIptal();
+      ['srcKur','srcProg','srcFin','srcEko','dstKur','dstProg','dstFin','dstEko','tutar','aciklama'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      ['chkAktarilmis','chkYedektenGelen','chkProje','chkProje100','chkMevzuatYasak','chkYedekYeniTertip','chkYedekOzelAmac'].forEach(id => {
+        document.getElementById(id).checked = false;
+      });
+      document.getElementById('chkSamePurpose').checked = true;
+      document.getElementById('chkYedekAmacUygun').checked = true;
+      document.getElementById('resultBox').style.display = 'none';
+      guncelleArayuz();
+    }
+
+    function duzenlemeIptal() {
+      duzenlenenIndex = null;
+      document.getElementById('editBanner').style.display = 'none';
+      document.getElementById('btnKaydet').textContent = '💾 Kaydet';
+    }
+
+    function gecmisGetir() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function gecmisKaydet(kayit) {
+      const list = gecmisGetir();
+      if (duzenlenenIndex !== null && list[duzenlenenIndex]) {
+        list[duzenlenenIndex] = kayit;
+        duzenlemeIptal();
+      } else {
+        list.unshift(kayit);
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 100)));
+      gecmisiCiz();
+    }
+
+    function kayitDuzenle(index) {
+      const list = gecmisGetir();
+      const item = list[index];
+      if (!item) return;
+
+      // Eğer eski sürüm kaydıysa tertipten parçala, yeniyse doğrudan form verilerini doldur
+      if (item.formData) {
+        const f = item.formData;
+        document.getElementById('srcKur').value = f.srcKur || '';
+        document.getElementById('srcProg').value = f.srcProg || '';
+        document.getElementById('srcFin').value = f.srcFin || '';
+        document.getElementById('srcEko').value = f.srcEko || '';
+        document.getElementById('dstKur').value = f.dstKur || '';
+        document.getElementById('dstProg').value = f.dstProg || '';
+        document.getElementById('dstFin').value = f.dstFin || '';
+        document.getElementById('dstEko').value = f.dstEko || '';
+        document.getElementById('tutar').value = f.tutar || '';
+        document.getElementById('aciklama').value = f.aciklama || '';
+        document.getElementById('chkAktarilmis').checked = !!f.chkAktarilmis;
+        document.getElementById('chkYedektenGelen').checked = !!f.chkYedektenGelen;
+        document.getElementById('chkProje').checked = !!f.chkProje;
+        document.getElementById('chkProje100').checked = !!f.chkProje100;
+        document.getElementById('chkMevzuatYasak').checked = !!f.chkMevzuatYasak;
+        document.getElementById('chkSamePurpose').checked = f.chkSamePurpose !== false;
+        document.getElementById('chkYedekYeniTertip').checked = !!f.chkYedekYeniTertip;
+        document.getElementById('chkYedekOzelAmac').checked = !!f.chkYedekOzelAmac;
+        document.getElementById('chkYedekAmacUygun').checked = f.chkYedekAmacUygun !== false;
+      } else {
+        document.getElementById('tutar').value = item.tutar || '';
+        document.getElementById('aciklama').value = item.aciklama || '';
+      }
+
+      duzenlenenIndex = index;
+      document.getElementById('editBanner').style.display = 'flex';
+      document.getElementById('btnKaydet').textContent = '✅ Güncelle ve Kaydet';
+      guncelleArayuz();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function kayitSil(index) {
+      const list = gecmisGetir();
+      if (!list[index]) return;
+      if (confirm('Bu kontrol kaydını silmek istediğinize emin misiniz?')) {
+        list.splice(index, 1);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        if (duzenlenenIndex === index) duzenlemeIptal();
+        gecmisiCiz();
+      }
+    }
+
+    function gecmisiTemizle() {
+      if (confirm('Tüm geçmiş kontrol kayıtlarını silmek istediğinize emin misiniz?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        duzenlemeIptal();
+        gecmisiCiz();
+      }
+    }
+
+    function gecmisiCiz() {
+      const list = gecmisGetir();
+      document.getElementById('historyCount').textContent = list.length;
+      const tbody = document.getElementById('historyBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((item, idx) => `
+        <tr>
+          <td>${item.tarih}</td>
+          <td>${item.srcTertip}</td>
+          <td>${item.dstTertip}</td>
+          <td>${item.tutar || '-'}</td>
+          <td class="tag-${item.durum}">${item.yetki}</td>
+          <td class="no-print">
+            <div class="row-actions">
+              <button class="btn-small btn-edit" onclick="kayitDuzenle(${idx})">Düzenle</button>
+              <button class="btn-small btn-danger" onclick="kayitSil(${idx})">Sil</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function csvIndir() {
+      const list = gecmisGetir();
+      if (!list.length) {
+        alert('Dışa aktarılacak kayıt bulunmuyor.');
+        return;
+      }
+      const baslik = ['Tarih', 'Kaynak Tertip', 'Hedef Tertip', 'Tutar (TL)', 'Durum', 'Yetki / Sonuç', 'Açıklama'];
+      const satirlar = list.map(i => [
+        i.tarih, i.srcTertip, i.dstTertip, i.tutar || '', i.durum === 'err' ? 'Yapılamaz' : 'Uygun', i.yetki, i.aciklama || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+      const csv = '\uFEFF' + baslik.join(';') + '\n' + satirlar.join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kandira_butce_aktarma_gecmisi.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function metinKopyala() {
+      const ta = document.getElementById('kararMetni');
+      ta.select();
+      navigator.clipboard.writeText(ta.value).then(() => {
+        alert('Karar / Olur taslak metni panoya kopyalandı.');
+      });
+    }
+
+    function kontrolEt(kaydet = false) {
+      const srcKur = document.getElementById('srcKur').value.trim();
+      const srcProg = document.getElementById('srcProg').value.trim();
+      const srcFin = document.getElementById('srcFin').value;
+      const srcEko = document.getElementById('srcEko').value.trim();
+
+      const dstKur = document.getElementById('dstKur').value.trim();
+      const dstProg = document.getElementById('dstProg').value.trim();
+      const dstFin = document.getElementById('dstFin').value;
+      const dstEko = document.getElementById('dstEko').value.trim();
+
+      const tutar = document.getElementById('tutar').value.trim();
+      const aciklama = document.getElementById('aciklama').value.trim();
+
+      const chkAktarilmis = document.getElementById('chkAktarilmis').checked;
+      const chkYedektenGelen = document.getElementById('chkYedektenGelen').checked;
+      const chkProje = document.getElementById('chkProje').checked;
+      const chkProje100 = document.getElementById('chkProje100').checked;
+      const chkMevzuatYasak = document.getElementById('chkMevzuatYasak').checked;
+      const chkSamePurpose = document.getElementById('chkSamePurpose').checked;
+
+      const chkYedekYeniTertip = document.getElementById('chkYedekYeniTertip').checked;
+      const chkYedekOzelAmac = document.getElementById('chkYedekOzelAmac').checked;
+      const chkYedekAmacUygun = document.getElementById('chkYedekAmacUygun').checked;
+
+      const box = document.getElementById('resultBox');
+      box.style.display = 'block';
+      box.className = 'result';
+
+      if (!srcKur || !srcProg || !srcFin || !srcEko || !dstKur || !dstProg || !dstFin || !dstEko) {
+        box.classList.add('err');
+        box.innerHTML = '<h3>⚠️ Eksik Bilgi</h3><p>Lütfen kaynak ve hedef tertiplerin kurumsal, program, finansman ve ekonomik kodlarını eksiksiz seçip girin.</p>';
+        return;
+      }
+
+      const sp = parcala(srcProg);
+      const dp = parcala(dstProg);
+      const se = parcala(srcEko);
+      const de = parcala(dstEko);
+
+      const isYedekKaynak = (se[0] === '09');
+      const kurDegisti = srcKur !== dstKur;
+      const prog1Degisti = (sp[0] || '') !== (dp[0] || '');
+      const prog2Degisti = !prog1Degisti && ((sp[1] || '') !== (dp[1] || ''));
+      const finDegisti = srcFin !== dstFin;
+      const eko1Degisti = (se[0] || '') !== (de[0] || '');
+      const eko2Degisti = !eko1Degisti && ((se[1] || '') !== (de[1] || ''));
+      const eko34Only = !eko1Degisti && !eko2Degisti && ((se[2] || '') !== (de[2] || '') || (se[3] || '') !== (de[3] || ''));
+
+      const srcTertip = `${srcKur}.${srcProg}.${srcFin}.${srcEko}`;
+      const dstTertip = `${dstKur}.${dstProg}.${dstFin}.${dstEko}`;
+
+      let durum = 'ok';
+      let baslik = '';
+      let yetki = '';
+      let notlar = [];
+      let kararMetni = '';
+
+      const gecmis = gecmisGetir();
+      const oncekiAktarma = gecmis.find((g, i) => i !== duzenlenenIndex && g.dstTertip === srcTertip && g.durum !== 'err');
+      if (oncekiAktarma) {
+        notlar.push(`<strong>Geçmiş Kayıt Uyarısı (Madde 36/4-b):</strong> Kaynak tertibe (<code>${srcTertip}</code>) daha önce <strong>${oncekiAktarma.tarih}</strong> tarihinde aktarma yapıldığı görünüyor. Kontrol ediniz.`);
+      }
+
+      if (finDegisti) {
+        durum = 'err';
+        notlar.push('<strong>Finansman Tipi Farklı (' + srcFin + ' → ' + dstFin + '):</strong> Farklı finansman tipleri arasında aktarma yapılamaz.');
+      }
+
+      if (isYedekKaynak) {
+        if (chkYedekOzelAmac && !chkYedekAmacUygun) {
+          durum = 'err';
+          notlar.push('<strong>Madde 38/1 (Amaç Dışı Kullanım Yasağı):</strong> 09-Yedek Ödenek tertibi altındaki diğer yedek ödenekler <strong>konulduğu amaç dışında kullanılamaz</strong>.');
+        } else {
+          notlar.push('<strong>Madde 38/1 (Yedek Ödenek):</strong> Yedek ödenek tertibinden diğer tertiplere aktarma <strong>Belediye Encümeni Kararı</strong> ile yapılır.');
+          if (chkYedekYeniTertip) {
+            notlar.push('<strong>Madde 38/2 (Yeni Tertip Açma):</strong> Bütçede tertibi bulunmayan zorunlu giderler için yeni tertip açmaya, aktarma yapmaya ve ödeme esaslarını tespite <strong>Encümen yetkilidir</strong>.');
+          }
+          if (chkYedekOzelAmac) {
+            notlar.push('<strong>Madde 38/1:</strong> Özel amaçlı yedek ödenek, konulduğu amaca uygun olarak kullanılacaktır.');
+          }
+          notlar.push('<strong>Hatırlatma (Madde 38/1):</strong> Yedek ödenek tertibine bütçe gelirleri toplamının en az %5’i, en fazla %10’u kadar ödenek konulur.');
+        }
+      } else {
+        if ((se[0] === '01') && (de[0] !== '01')) {
+          durum = 'err';
+          notlar.push('<strong>Madde 36/4-a (Personel Giderleri Yasağı):</strong> Personel giderleri (01) tertiplerinden başka ekonomik kodlara aktarma <strong>yapılamaz</strong>.');
+        } else if ((se[0] === '01') && (de[0] === '01')) {
+          notlar.push('<strong>Madde 36/5 İstisnası:</strong> Personel ödeneklerine ilişkin tertipler arasında aktarma <strong>yapılabilir</strong>.');
+        }
+
+        if (chkAktarilmis) {
+          durum = 'err';
+          notlar.push('<strong>Madde 36/4-b:</strong> Daha önce aktarma yapılmış tertiplerden tekrar aktarma <strong>yapılamaz</strong>.');
+        }
+        if (chkYedektenGelen) {
+          durum = 'err';
+          notlar.push('<strong>Madde 36/4-c:</strong> Yedek ödenekten (09) aktarma yapılmış tertiplerden başka tertiplere aktarma <strong>yapılamaz</strong>.');
+        }
+        if (chkProje) {
+          if (!chkProje100) {
+            durum = 'err';
+            notlar.push('<strong>Madde 36/4-ç:</strong> Projeye bağlı yatırım tertiplerinden aktarma <strong>yapılamaz</strong>.');
+          } else {
+            notlar.push('<strong>Madde 36/5 İstisnası:</strong> Proje fiziksel olarak %100 gerçekleştiği için artan ödenek aktarılabilir.');
+          }
+        }
+      }
+
+      if (chkMevzuatYasak) {
+        durum = 'err';
+        notlar.push('<strong>Madde 36/4-d:</strong> İlgili mevzuatında aktarma yapılmaması öngörülen tertiplerden aktarma <strong>yapılamaz</strong>.');
+      }
+      if ((srcFin === '08' || dstFin === '08') && !chkSamePurpose) {
+        durum = 'err';
+        notlar.push('<strong>Şartlı Bağış Kısıtı:</strong> Bağışçının belirlediği harcama amacı dışında aktarma yapılamaz.');
+      }
+
+      if (durum !== 'err') {
+        const bugun = new Date().toLocaleDateString('tr-TR');
+        const tutarYazi = tutar ? `${tutar} TL` : '[TUTAR] TL';
+        const gerekceYazi = aciklama ? ` (${aciklama})` : '';
+        const sartliSerh = (srcFin === '08' || dstFin === '08')
+          ? '\nBağış/yardım şartında ve harcama amacında bir değişiklik olmaksızın, işlemin hedef müdürlük tarafından yürütülmesi amacıyla aktarma yapılması uygundur.'
+          : '';
+
+        if (isYedekKaynak) {
+          yetki = 'Belediye Encümeni Kararı (Madde 38)';
+          durum = 'ok';
+          const yeniTertipIfadesi = chkYedekYeniTertip
+            ? `bütçede tertibi bulunmayan zorunlu hizmete ilişkin yeni açılacak ${dstTertip} tertibine`
+            : `ihtiyaç duyulan ${dstTertip} tertibine`;
+          kararMetni = `T.C.\nKANDIRA BELEDİYE BAŞKANLIĞI\nMali Hizmetler Müdürlüğü\n\nTarih: ${bugun}\nKonu: Yedek Ödenekten Aktarma (${yetki})\n\nMahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 38 inci maddesi kapsamında; bütçenin ${srcTertip} (Yedek Ödenek) tertibinden ${tutarYazi} tutarındaki ödeneğin, ${yeniTertipIfadesi} aktarılması hususu${gerekceYazi} incelenmiştir.${sartliSerh}\n\nYapılan ön mali kontrol sonucunda işlemin mevzuata uygun olduğu görülmüş olup, söz konusu aktarmanın (ve gerekiyorsa tertip açma/ödeme esasları tespitinin) Belediye Encümeni Kararı ile yapılması hususunu tensiplerinize arz ederim.`;
+        } else {
+          if (prog1Degisti) {
+            yetki = 'Belediye Meclisi Kararı';
+            durum = 'warn';
+            notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>1. düzeyleri arasında</strong> aktarma <strong>Meclis Kararı</strong> ile yapılır.');
+          } else if (prog2Degisti) {
+            yetki = 'Belediye Encümeni Kararı';
+            durum = 'ok';
+            notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>2. düzeyleri arasında</strong> aktarma <strong>Encümen Kararı</strong> ile yapılır.');
+          } else if (eko1Degisti || eko2Degisti || kurDegisti) {
+            yetki = 'Üst Yönetici (Belediye Başkanı) Onayı';
+            durum = 'ok';
+            notlar.push('<strong>Madde 36/2:</strong> Program 1. ve 2. düzey aynı kalarak, ekonomik sınıflandırmanın <strong>2. düzeyine kadar</strong> yapılan aktarmalar <strong>Üst Yönetici Onayı</strong> ile yapılır.');
+          } else if (eko34Only) {
+            yetki = 'Onaya Gerek Yok';
+            durum = 'info';
+            notlar.push('<strong>Madde 36/2:</strong> Ekonomik sınıflandırmanın <strong>3. ve 4. düzeyleri bütçeleşme düzeyi olmadığından</strong> onay gerekmez.');
+          } else {
+            yetki = 'Değişiklik Yok';
+            durum = 'info';
+            notlar.push('Kaynak ve hedef tertip birebir aynıdır.');
+          }
+
+          kararMetni = `T.C.\nKANDIRA BELEDİYE BAŞKANLIĞI\nMali Hizmetler Müdürlüğü\n\nTarih: ${bugun}\nKonu: Ödenek Aktarması (${yetki})\n\nMahalli İdareler Bütçe ve Muhasebe Yönetmeliğinin 36 ncı maddesi (RG-24/9/2024-32672 ile güncel) kapsamında; bütçenin ${srcTertip} tertibinde kullanılmayacağı anlaşılan ${tutarYazi} tutarındaki ödeneğin, ihtiyaç duyulan ${dstTertip} tertibine aktarılması hususu${gerekceYazi} incelenmiştir.${sartliSerh}\n\nYapılan ön mali kontrol sonucunda işlemin mevzuata uygun olduğu görülmüş olup, söz konusu aktarmanın ${yetki} ile yapılması hususunu onaylarınıza/tensiplerinize arz ederim.`;
+        }
+      }
+
+      if (durum === 'err') {
+        baslik = isYedekKaynak ? '❌ Bu Yedek Ödenek Aktarması Yapılamaz (Madde 38)' : '❌ Bu Aktarma Yapılamaz (Madde 36)';
+        yetki = 'Yapılamaz';
+      } else if (durum === 'info') {
+        baslik = 'ℹ️ ' + yetki;
+      } else if (durum === 'warn') {
+        baslik = '⚠️ Aktarma Yapılabilir (' + yetki + ')';
+      } else {
+        baslik = '✅ Aktarma Yapılabilir (' + yetki + ')';
+      }
+
+      box.classList.add(durum);
+
+      const tablo = `
+        <table class="summary-table">
+          <thead>
+            <tr><th>Sınıflandırma</th><th>Kaynak (Çıkan)</th><th>Hedef (Giren)</th><th>Durum</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Kurumsal</td><td>${srcKur}</td><td>${dstKur}</td><td>${kurDegisti ? 'Değişiyor' : 'Aynı'}</td></tr>
+            <tr><td>Program Sınıflandırması</td><td>${srcProg}</td><td>${dstProg}</td><td>${prog1Degisti ? '1. Düzey Değişiyor' : (prog2Degisti ? '2. Düzey Değişiyor' : 'Aynı / Alt Düzey')}</td></tr>
+            <tr><td>Finansman</td><td>${srcFin}</td><td>${dstFin}</td><td>${finDegisti ? 'Değişiyor' : 'Aynı'}</td></tr>
+            <tr><td>Ekonomik</td><td>${srcEko}</td><td>${dstEko}</td><td>${isYedekKaynak ? '09 Yedek Ödenek (Md. 38)' : (eko1Degisti ? '1. Düzey Değişiyor' : (eko2Degisti ? '2. Düzey Değişiyor' : (eko34Only ? '3./4. Düzey (Onaysız)' : 'Aynı')))}</td></tr>
+          </tbody>
+        </table>
+      `;
+
+      const liste = notlar.length ? '<ul>' + notlar.map(n => `<li>${n}</li>`).join('') + '</ul>' : '';
+      const kararHtml = kararMetni ? `
+        <div class="draft-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong>Otomatik Karar / Olur Metni Taslağı (EBYS'ye Kopyalanabilir)</strong>
+            <div class="no-print" style="display:flex; gap:6px;">
+              <button class="btn-small" onclick="metinKopyala()">📋 Metni Kopyala</button>
+              <button class="btn-small" onclick="window.print()">🖨️ Yazdır / PDF</button>
+            </div>
+          </div>
+          <textarea id="kararMetni" readonly>${kararMetni}</textarea>
+        </div>
+      ` : '';
+
+      box.innerHTML = `<h3>${baslik}</h3>${tablo}${liste}${kararHtml}`;
+
+      if (kaydet) {
+        gecmisKaydet({
+          tarih: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
+          srcTertip,
+          dstTertip,
+          tutar,
+          durum,
+          yetki,
+          aciklama,
+          formData: {
+            srcKur, srcProg, srcFin, srcEko,
+            dstKur, dstProg, dstFin, dstEko,
+            tutar, aciklama,
+            chkAktarilmis, chkYedektenGelen, chkProje, chkProje100,
+            chkMevzuatYasak, chkSamePurpose,
+            chkYedekYeniTertip, chkYedekOzelAmac, chkYedekAmacUygun
+          }
+        });
+      }
+    }
+
+    gecmisiCiz();
+  </script>
+</body>
+</html>
