@@ -208,7 +208,6 @@
     .result.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
     .result.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
 
-    /* BÜYÜK YETKİ ROZETİ */
     .decision-banner {
       display: flex;
       flex-direction: column;
@@ -309,6 +308,7 @@
     <div class="presets no-print">
       <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Başkan Oluru (Eko 2. Düzey)</button>
+      <button class="preset-btn" onclick="ornekYukle('prog34')">Başkan Oluru (Program 3./4. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('encumen')">Encümen (Program 2. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('meclis')">Meclis (Program 1. Düzey)</button>
       <button class="preset-btn" onclick="ornekYukle('yedek_odenek')">Yedek Ödenekten (09)</button>
@@ -502,7 +502,7 @@
       </div>
     </div>
 
-    <!-- SONUÇ VE KARAR METNİ ALANI (KONTROL ET'İN HEMEN ALTINDA) -->
+    <!-- SONUÇ VE KARAR METNİ ALANI -->
     <div id="resultBox" class="result"></div>
 
     <!-- TOPLU AKTARMA (AYNI YAZIDA ÇOKLU GİRİŞ / ÇIKIŞ) -->
@@ -644,6 +644,13 @@
         document.getElementById('srcEko').value = '03.02.10.01';
         document.getElementById('dstKur').value = '41113.14';
         document.getElementById('dstProg').value = '21.51.136.94';
+        document.getElementById('dstEko').value = '03.07.10.90';
+      } else if (tip === 'prog34') {
+        document.getElementById('srcKur').value = '41113.14';
+        document.getElementById('srcProg').value = '21.51.136.94';
+        document.getElementById('srcEko').value = '03.07.10.90';
+        document.getElementById('dstKur').value = '41113.14';
+        document.getElementById('dstProg').value = '21.51.137.94';
         document.getElementById('dstEko').value = '03.07.10.90';
       } else if (tip === 'encumen') {
         document.getElementById('srcKur').value = '41113.14';
@@ -987,6 +994,7 @@
       const kurDegisti = srcKur !== dstKur;
       const prog1Degisti = (sp[0] || '') !== (dp[0] || '');
       const prog2Degisti = !prog1Degisti && ((sp[1] || '') !== (dp[1] || ''));
+      const prog34Degisti = !prog1Degisti && !prog2Degisti && ((sp[2] || '') !== (dp[2] || '') || (sp[3] || '') !== (dp[3] || ''));
       const finDegisti = srcFin !== dstFin;
       const eko1Degisti = (se[0] || '') !== (de[0] || '');
       const eko2Degisti = !eko1Degisti && ((se[1] || '') !== (de[1] || ''));
@@ -1082,22 +1090,22 @@
             yetki = 'Meclis Kararı';
             kisaKarar = 'MECLİS';
             durum = 'warn';
-            notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>1. düzeyleri arasında</strong> aktarma <strong>Meclis Kararı</strong> ile yapılır.');
+            notlar.push('<strong>Program 1. Düzey:</strong> Program sınıflandırmasının <strong>1. düzeyleri arasında</strong> aktarma <strong>Meclis Kararı</strong> ile yapılır.');
           } else if (prog2Degisti) {
             yetki = 'Encümen Kararı';
             kisaKarar = 'ENCÜMEN';
             durum = 'ok';
-            notlar.push('<strong>Madde 36/2:</strong> Program sınıflandırmanın <strong>2. düzeyleri arasında</strong> aktarma <strong>Encümen Kararı</strong> ile yapılır.');
-          } else if (eko1Degisti || eko2Degisti || kurDegisti) {
+            notlar.push('<strong>Program 2. Düzey:</strong> Program sınıflandırmasının <strong>2. düzeyleri arasında</strong> aktarma <strong>Encümen Kararı</strong> ile yapılır.');
+          } else if (prog34Degisti || eko1Degisti || eko2Degisti || kurDegisti) {
             yetki = 'Başkan Oluru';
             kisaKarar = 'BAŞKAN OLURU';
             durum = 'ok';
-            notlar.push('<strong>Madde 36/2:</strong> Program 1. ve 2. düzey aynı kalarak, ekonomik sınıflandırmanın <strong>2. düzeyine kadar</strong> yapılan aktarmalar <strong>Başkan Oluru (Üst Yönetici Onayı)</strong> ile yapılır.');
+            notlar.push('<strong>Yetki:</strong> Program sınıflandırmasının <strong>3. ve 4. düzeyleri arası</strong> ile ekonomik sınıflandırmanın <strong>1. ve 2. düzeyleri arasındaki</strong> aktarmalar <strong>Başkan Oluru</strong> ile yapılır.');
           } else if (eko34Only) {
             yetki = 'Onaya Gerek Yok';
             kisaKarar = 'ONAYA GEREK YOK';
             durum = 'info';
-            notlar.push('<strong>Madde 36/2:</strong> Ekonomik sınıflandırmanın <strong>3. ve 4. düzeyleri bütçeleşme düzeyi olmadığından</strong> onay gerekmez.');
+            notlar.push('<strong>Madde 36/2:</strong> Yalnızca ekonomik sınıflandırmanın <strong>3. ve 4. düzeyleri değiştiğinden</strong> (bütçeleşme düzeyi olmadığı için) onay gerekmez.');
           } else {
             yetki = 'Değişiklik Yok';
             kisaKarar = 'DEĞİŞİKLİK YOK';
@@ -1128,9 +1136,9 @@
           </thead>
           <tbody>
             <tr><td>Kurumsal</td><td>${srcKur}</td><td>${dstKur}</td><td>${kurDegisti ? 'Değişiyor' : 'Aynı'}</td></tr>
-            <tr><td>Program Sınıflandırması</td><td>${srcProg}</td><td>${dstProg}</td><td>${prog1Degisti ? '1. Düzey Değişiyor' : (prog2Degisti ? '2. Düzey Değişiyor' : 'Aynı / Alt Düzey')}</td></tr>
+            <tr><td>Program Sınıflandırması</td><td>${srcProg}</td><td>${dstProg}</td><td>${prog1Degisti ? '1. Düzey (Meclis)' : (prog2Degisti ? '2. Düzey (Encümen)' : (prog34Degisti ? '3./4. Düzey (Başkan Oluru)' : 'Aynı'))}</td></tr>
             <tr><td>Finansman</td><td>${srcFin}</td><td>${dstFin}</td><td>${finDegisti ? 'Değişiyor' : 'Aynı'}</td></tr>
-            <tr><td>Ekonomik</td><td>${srcEko}</td><td>${dstEko}</td><td>${isYedekKaynak ? '09 Yedek Ödenek (Md. 38)' : (eko1Degisti ? '1. Düzey Değişiyor' : (eko2Degisti ? '2. Düzey Değişiyor' : (eko34Only ? '3./4. Düzey (Onaysız)' : 'Aynı')))}</td></tr>
+            <tr><td>Ekonomik</td><td>${srcEko}</td><td>${dstEko}</td><td>${isYedekKaynak ? '09 Yedek Ödenek (Md. 38)' : (eko1Degisti ? '1. Düzey (Başkan Oluru)' : (eko2Degisti ? '2. Düzey (Başkan Oluru)' : (eko34Only ? '3./4. Düzey (Onaysız)' : 'Aynı')))}</td></tr>
           </tbody>
         </table>
       `;
