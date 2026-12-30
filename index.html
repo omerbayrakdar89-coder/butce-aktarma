@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kandıra Belediyesi - Bütçe Aktarma (Münakale) Kontrol Aracı</title>
-  <!-- Tarayıcı içi OCR (Tesseract.js) -->
+  <!-- Tarayıcı içi OCR (Tesseract.js) ve Excel Okuma (SheetJS) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -94,7 +95,7 @@
       padding-bottom: 8px;
     }
 
-    /* OCR Kartı */
+    /* OCR & Excel Kartı */
     .ocr-card {
       border: 2px dashed #3b82f6;
       background: #eff6ff;
@@ -345,18 +346,18 @@
       <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 &amp; Madde 38 (Yedek Ödenek)</strong></p>
     </header>
 
-    <!-- RESİMDEN (OCR) OTOMATİK KONTROL VE KAYDETME -->
+    <!-- RESİM (OCR) VEYA EXCEL'DEN OTOMATİK KONTROL VE KAYDETME -->
     <div class="card ocr-card no-print" id="ocrCard">
       <h2>
-        <span>📸 Resimden (Ekran Görüntüsü) Otomatik Kontrol &amp; Kaydet</span>
-        <span style="font-size:0.78rem; font-weight:500; color:#1e40af;">Ctrl+V ile de yapıştırabilirsiniz</span>
+        <span>📸 Resim veya 📊 Excel'den Otomatik Kontrol &amp; Kaydet</span>
+        <span style="font-size:0.78rem; font-weight:500; color:#1e40af;">Resim için Ctrl+V ile yapıştırabilirsiniz</span>
       </h2>
       <div class="ocr-dropzone" onclick="document.getElementById('ocrFile').click()">
-        <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">🖼️ Tablo Resmini Seçin veya Buraya Sürükleyin</div>
+        <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">📂 Excel (.xlsx, .xls, .csv) veya Tablo Resmi Seçin</div>
         <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur, kontrol edilir ve tek tıkla kaydedilir.</div>
-        <input type="file" id="ocrFile" accept="image/*" style="display:none;" />
+        <input type="file" id="ocrFile" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
       </div>
-      <div class="ocr-progress" id="ocrProgress">⏳ Resim okunuyor, lütfen bekleyin...</div>
+      <div class="ocr-progress" id="ocrProgress">⏳ Dosya okunuyor, lütfen bekleyin...</div>
       <div class="ocr-results" id="ocrResults">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
           <strong id="ocrSummaryText">Bulunan Kayıtlar:</strong>
@@ -685,7 +686,6 @@
 
     function tertipParcala(tertip) {
       const p = parcala(tertip);
-      // Beklenen format: 41113.04.98.901.9010.108.05.03.04.70.01 (11 parça)
       if (p.length >= 11) {
         return {
           kur: p.slice(0, 2).join('.'),
@@ -740,9 +740,16 @@
       };
     }
 
-    // OCR İşlemleri
+    // Dosya Yükleme (Resim veya Excel)
     document.getElementById('ocrFile').addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) resimOku(e.target.files[0]);
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const ad = file.name.toLowerCase();
+      if (ad.endsWith('.xlsx') || ad.endsWith('.xls') || ad.endsWith('.csv')) {
+        excelOku(file);
+      } else {
+        resimOku(file);
+      }
       e.target.value = '';
     });
 
@@ -755,6 +762,77 @@
         }
       }
     });
+
+    function excelOku(file) {
+      const prog = document.getElementById('ocrProgress');
+      const resBox = document.getElementById('ocrResults');
+      prog.style.display = 'block';
+      resBox.style.display = 'none';
+      prog.textContent = '⏳ Excel dosyası okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+
+          const tertipRegex = /41113(?:\.\d{1,4}){9,10}/;
+          const tutarRegex = /\b\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?\b/;
+          ocrListe = [];
+
+          for (const row of rows) {
+            if (!Array.isArray(row)) continue;
+            const tertipler = [];
+            let tutar = '';
+
+            for (const cell of row) {
+              const val = String(cell || '').trim();
+              if (!val) continue;
+              const tMatch = val.match(tertipRegex);
+              if (tMatch) {
+                tertipler.push(tMatch[0]);
+              } else if (tertipler.length >= 2 && !tutar) {
+                const n = parseTutar(val);
+                if (n > 0) tutar = formatTutar(n);
+              } else if (val.match(tutarRegex) && tertipler.length >= 2 && !tutar) {
+                tutar = val;
+              }
+            }
+
+            if (tertipler.length >= 2) {
+              const kontrol = hizliYetkiHesapla(tertipler[0], tertipler[1]);
+              if (kontrol.formData) kontrol.formData.tutar = tutar;
+              ocrListe.push({
+                tarih: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
+                srcTertip: tertipler[0],
+                dstTertip: tertipler[1],
+                tutar,
+                durum: kontrol.durum,
+                yetki: kontrol.yetki,
+                aciklama: 'Excel\'den yüklendi',
+                isYedekKaynak: kontrol.isYedekKaynak,
+                yeniTertip: false,
+                formData: kontrol.formData
+              });
+            }
+          }
+
+          prog.style.display = 'none';
+          if (!ocrListe.length) {
+            alert('Excel dosyasında 41113 ile başlayan çift tertip satırı bulunamadı.');
+            return;
+          }
+          ocrTabloCiz();
+          resBox.style.display = 'block';
+        } catch (err) {
+          prog.style.display = 'none';
+          alert('Excel dosyası okunurken hata oluştu: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
 
     async function resimOku(file) {
       const prog = document.getElementById('ocrProgress');
