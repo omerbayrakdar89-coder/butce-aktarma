@@ -63,8 +63,13 @@
       grid-template-columns: 1fr 1fr;
       gap: 16px;
     }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+    }
     @media (max-width: 740px) {
-      .grid { grid-template-columns: 1fr; }
+      .grid, .grid-3 { grid-template-columns: 1fr; }
     }
 
     .card {
@@ -428,15 +433,19 @@
       </div>
     </div>
 
-    <!-- TUTAR VE ÖZEL ŞARTLAR -->
+    <!-- TUTAR, TARİH VE ÖZEL ŞARTLAR -->
     <div class="card" style="margin-top: 16px;">
-      <div class="grid" style="margin-bottom: 12px;">
+      <div class="grid-3" style="margin-bottom: 12px;">
         <div class="field" style="margin-bottom:0;">
-          <label for="tutar">Aktarma Tutarı (TL) — Karar metni ve CSV için</label>
+          <label for="tutar">Aktarma Tutarı (TL)</label>
           <input type="text" id="tutar" placeholder="Örn: 5.000.000,00" value="" />
         </div>
         <div class="field" style="margin-bottom:0;">
-          <label for="aciklama">Kısa Gerekçe / Açıklama (İsteğe bağlı)</label>
+          <label for="kayitTarih">İşlem Tarih ve Saati (Düzenlenebilir)</label>
+          <input type="text" id="kayitTarih" placeholder="Boş bırakırsanız şu anki tarih/saat" value="" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="aciklama">Kısa Gerekçe / Açıklama</label>
           <input type="text" id="aciklama" placeholder="Örn: Ödenek yetersizliğinin giderilmesi" value="" />
         </div>
       </div>
@@ -544,7 +553,7 @@
         <table class="history-table">
           <thead>
             <tr>
-              <th>Tarih</th>
+              <th>Tarih / Saat</th>
               <th>Çıkan Tertip</th>
               <th>Giren Tertip</th>
               <th>Tutar (TL)</th>
@@ -687,7 +696,7 @@
 
     function temizle() {
       duzenlemeIptal();
-      ['srcKur','srcProg','srcFin','srcEko','dstKur','dstProg','dstFin','dstEko','tutar','aciklama'].forEach(id => {
+      ['srcKur','srcProg','srcFin','srcEko','dstKur','dstProg','dstFin','dstEko','tutar','kayitTarih','aciklama'].forEach(id => {
         document.getElementById(id).value = '';
       });
       ['chkAktarilmis','chkYedektenGelen','chkProje','chkProje100','chkMevzuatYasak','chkYedekYeniTertip','chkYedekOzelAmac'].forEach(id => {
@@ -729,6 +738,8 @@
       const list = gecmisGetir();
       const item = list[index];
       if (!item) return;
+
+      document.getElementById('kayitTarih').value = item.tarih || '';
 
       if (item.formData) {
         const f = item.formData;
@@ -961,6 +972,7 @@
       const dstEko = document.getElementById('dstEko').value.trim();
 
       const tutar = document.getElementById('tutar').value.trim();
+      const kayitTarihInput = document.getElementById('kayitTarih').value.trim();
       const aciklama = document.getElementById('aciklama').value.trim();
 
       const chkAktarilmis = document.getElementById('chkAktarilmis').checked;
@@ -1070,7 +1082,7 @@
       }
 
       if (durum !== 'err') {
-        const bugun = new Date().toLocaleDateString('tr-TR');
+        const bugun = kayitTarihInput || new Date().toLocaleDateString('tr-TR');
         const tutarYazi = tutar ? `${tutar} TL` : '[TUTAR] TL';
         const gerekceYazi = aciklama ? ` (${aciklama})` : '';
         const sartliSerh = (srcFin === '08' || dstFin === '08')
@@ -1161,8 +1173,9 @@
       box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
       if (mod === 'save') {
+        const tarihKayit = kayitTarihInput || new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
         gecmisKaydet({
-          tarih: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
+          tarih: tarihKayit,
           srcTertip,
           dstTertip,
           tutar,
@@ -1178,6 +1191,7 @@
             chkYedekYeniTertip, chkYedekOzelAmac, chkYedekAmacUygun
           }
         });
+        document.getElementById('kayitTarih').value = '';
       } else if (mod === 'addBatch') {
         if (durum === 'err') {
           alert('Bu kalem mevzuata göre yapılamadığı için toplu yazı sepetine eklenmedi.');
