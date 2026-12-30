@@ -155,6 +155,22 @@
       background: #fff;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15); }
+    .inline-tutar {
+      width: 130px;
+      padding: 5px 8px;
+      font-size: 0.83rem;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      text-align: right;
+      background: #fff;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .inline-tutar:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+    }
     .hint { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
 
     .checkbox-grid {
@@ -354,7 +370,7 @@
       </h2>
       <div class="ocr-dropzone" onclick="document.getElementById('ocrFile').click()">
         <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">📂 Excel (.xlsx, .xls, .csv) veya Tablo Resmi Seçin</div>
-        <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur, kontrol edilir ve tek tıkla kaydedilir.</div>
+        <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur; tutarları tablodan doğrudan düzeltebilirsiniz.</div>
         <input type="file" id="ocrFile" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
       </div>
       <div class="ocr-progress" id="ocrProgress">⏳ Dosya okunuyor, lütfen bekleyin...</div>
@@ -374,7 +390,7 @@
                 <th>#</th>
                 <th>Çıkan Tertip</th>
                 <th>Giren Tertip</th>
-                <th>Tutar (TL)</th>
+                <th>Tutar (TL) — Düzenlenebilir</th>
                 <th>Sonuç / Yetki</th>
                 <th style="width:60px;">Sil</th>
               </tr>
@@ -606,7 +622,7 @@
               <th>#</th>
               <th>Çıkan (Kaynak)</th>
               <th>Giren (Hedef)</th>
-              <th>Tutar (TL)</th>
+              <th>Tutar (TL) — Düzenlenebilir</th>
               <th>Yetki</th>
               <th style="width:120px;">İşlem</th>
             </tr>
@@ -811,7 +827,7 @@
                 tutar,
                 durum: kontrol.durum,
                 yetki: kontrol.yetki,
-                aciklama: 'Excel\'den yüklendi',
+                aciklama: "Excel'den yüklendi",
                 isYedekKaynak: kontrol.isYedekKaynak,
                 yeniTertip: false,
                 formData: kontrol.formData
@@ -890,16 +906,31 @@
       }
     }
 
-    function ocrTabloCiz() {
+    function ocrToplamGuncelle() {
       const toplam = ocrListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
       document.getElementById('ocrSummaryText').textContent =
         `✅ ${ocrListe.length} kalem okundu ve kontrol edildi — Toplam: ${formatTutar(toplam)} TL`;
+    }
+
+    function ocrTutarGuncelle(idx, val) {
+      if (!ocrListe[idx]) return;
+      ocrListe[idx].tutar = val;
+      if (ocrListe[idx].formData) ocrListe[idx].formData.tutar = val;
+      ocrToplamGuncelle();
+    }
+
+    function ocrTabloCiz() {
+      ocrToplamGuncelle();
       document.getElementById('ocrBody').innerHTML = ocrListe.map((item, idx) => `
         <tr>
           <td>${idx + 1}</td>
           <td>${item.srcTertip}</td>
           <td>${item.dstTertip}</td>
-          <td>${item.tutar || '-'}</td>
+          <td>
+            <input type="text" class="inline-tutar" value="${item.tutar || ''}"
+              placeholder="0,00"
+              oninput="ocrTutarGuncelle(${idx}, this.value)" />
+          </td>
           <td class="tag-${item.durum}">${item.yetki}</td>
           <td><button class="btn-small btn-danger" onclick="ocrSatirSil(${idx})">Sil</button></td>
         </tr>
@@ -946,6 +977,19 @@
 
     function sepetSakla() {
       localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(topluListe));
+    }
+
+    function sepetToplamGuncelle() {
+      const toplam = topluListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
+      document.getElementById('batchTotal').textContent = formatTutar(toplam) + ' TL';
+    }
+
+    function sepetTutarGuncelle(idx, val) {
+      if (!topluListe[idx]) return;
+      topluListe[idx].tutar = val;
+      if (topluListe[idx].formData) topluListe[idx].formData.tutar = val;
+      sepetSakla();
+      sepetToplamGuncelle();
     }
 
     function guncelleArayuz() {
@@ -1180,15 +1224,18 @@
       }
       card.style.display = 'block';
       document.getElementById('batchCount').textContent = topluListe.length;
-      const toplam = topluListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
-      document.getElementById('batchTotal').textContent = formatTutar(toplam) + ' TL';
+      sepetToplamGuncelle();
 
       document.getElementById('batchBody').innerHTML = topluListe.map((item, idx) => `
         <tr>
           <td>${idx + 1}</td>
           <td>${item.srcTertip}</td>
           <td>${item.dstTertip}</td>
-          <td>${item.tutar || '-'}</td>
+          <td>
+            <input type="text" class="inline-tutar" value="${item.tutar || ''}"
+              placeholder="0,00"
+              oninput="sepetTutarGuncelle(${idx}, this.value)" />
+          </td>
           <td class="tag-${item.durum}">${item.yetki}</td>
           <td>
             <div class="row-actions">
