@@ -36,11 +36,51 @@
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
-    .container { max-width: 1060px; margin: 0 auto; }
+    .container { max-width: 1080px; margin: 0 auto; }
 
-    header { text-align: center; margin-bottom: 18px; }
+    header { text-align: center; margin-bottom: 16px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; color: #0f172a; }
     header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+    /* Sekme Navigasyonu */
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #334155;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .nav-tab:hover { background: #f1f5f9; }
+    .nav-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab-badge {
+      background: rgba(0,0,0,0.12);
+      color: inherit;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+    }
+    .nav-tab.active .tab-badge { background: rgba(255,255,255,0.22); }
+
+    .page-view { display: none; }
+    .page-view.active { display: block; }
 
     .presets {
       display: flex;
@@ -94,6 +134,28 @@
       border-bottom: 1px solid #e2e8f0;
       padding-bottom: 8px;
     }
+
+    /* Özet Kartları (Geçmiş Sayfası) */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 640px) {
+      .stats-row { grid-template-columns: 1fr; }
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+    .stat-box.done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .stat-box.pending { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .stat-label { font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+    .stat-val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
 
     /* OCR & Excel Kartı */
     .ocr-card {
@@ -301,7 +363,7 @@
       border-collapse: collapse;
       margin-top: 10px;
       font-size: 0.83rem;
-      background: rgba(255,255,255,0.85);
+      background: rgba(255,255,255,0.92);
       border-radius: 8px;
       overflow: hidden;
     }
@@ -315,6 +377,29 @@
     .summary-table th, .history-table th { background: rgba(0,0,0,0.04); font-weight: 600; }
     .table-wrap { overflow-x: auto; }
     .row-actions { display: flex; gap: 5px; white-space: nowrap; }
+
+    tr.row-done {
+      background: #ecfdf5 !important;
+    }
+    .status-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .status-toggle.done {
+      background: #d1fae5;
+      border-color: #10b981;
+      color: #065f46;
+    }
 
     .draft-box {
       margin-top: 14px;
@@ -351,7 +436,7 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      .presets, .actions, .no-print, #ocrCard, #historyCard, #batchCard, footer { display: none !important; }
+      .nav-tabs, .presets, .actions, .no-print, #ocrCard, #batchCard, footer { display: none !important; }
     }
   </style>
 </head>
@@ -362,301 +447,334 @@
       <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 &amp; Madde 38 (Yedek Ödenek)</strong></p>
     </header>
 
-    <!-- RESİM (OCR) VEYA EXCEL'DEN OTOMATİK KONTROL VE KAYDETME -->
-    <div class="card ocr-card no-print" id="ocrCard">
-      <h2>
-        <span>📸 Resim veya 📊 Excel'den Otomatik Kontrol &amp; Kaydet</span>
-        <span style="font-size:0.78rem; font-weight:500; color:#1e40af;">Resim için Ctrl+V ile yapıştırabilirsiniz</span>
-      </h2>
-      <div class="ocr-dropzone" onclick="document.getElementById('ocrFile').click()">
-        <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">📂 Excel (.xlsx, .xls, .csv) veya Tablo Resmi Seçin</div>
-        <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur; tutarları tablodan doğrudan düzeltebilirsiniz.</div>
-        <input type="file" id="ocrFile" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
-      </div>
-      <div class="ocr-progress" id="ocrProgress">⏳ Dosya okunuyor, lütfen bekleyin...</div>
-      <div class="ocr-results" id="ocrResults">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-          <strong id="ocrSummaryText">Bulunan Kayıtlar:</strong>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="ocrSepeteEkle()">➕ Tümünü Toplu Sepete Ekle</button>
-            <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="ocrGecmiseKaydet()">💾 Tümünü Geçmişe Kaydet</button>
-            <button class="btn-small btn-danger" onclick="ocrTemizle()">Kapat</button>
+    <!-- SAYFA SEKMELERİ -->
+    <div class="nav-tabs no-print">
+      <button class="nav-tab active" id="tabControl" onclick="sayfaDegistir('control')">
+        🔍 Aktarma Kontrol
+      </button>
+      <button class="nav-tab" id="tabHistory" onclick="sayfaDegistir('history')">
+        📜 Geçmiş Kontroller <span class="tab-badge" id="navHistoryCount">0</span>
+      </button>
+    </div>
+
+    <!-- SAYFA 1: AKTARMA KONTROL -->
+    <div id="pageControl" class="page-view active">
+      <!-- RESİM (OCR) VEYA EXCEL'DEN OTOMATİK KONTROL VE KAYDETME -->
+      <div class="card ocr-card no-print" id="ocrCard">
+        <h2>
+          <span>📸 Resim veya 📊 Excel'den Otomatik Kontrol &amp; Kaydet</span>
+          <span style="font-size:0.78rem; font-weight:500; color:#1e40af;">Resim için Ctrl+V ile yapıştırabilirsiniz</span>
+        </h2>
+        <div class="ocr-dropzone" onclick="document.getElementById('ocrFile').click()">
+          <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">📂 Excel (.xlsx, .xls, .csv) veya Tablo Resmi Seçin</div>
+          <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur; tutarları tablodan doğrudan düzeltebilirsiniz.</div>
+          <input type="file" id="ocrFile" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
+        </div>
+        <div class="ocr-progress" id="ocrProgress">⏳ Dosya okunuyor, lütfen bekleyin...</div>
+        <div class="ocr-results" id="ocrResults">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+            <strong id="ocrSummaryText">Bulunan Kayıtlar:</strong>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="ocrSepeteEkle()">➕ Tümünü Toplu Sepete Ekle</button>
+              <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="ocrGecmiseKaydet()">💾 Tümünü Geçmişe Kaydet</button>
+              <button class="btn-small btn-danger" onclick="ocrTemizle()">Kapat</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Çıkan Tertip</th>
+                  <th>Giren Tertip</th>
+                  <th>Tutar (TL) — Düzenlenebilir</th>
+                  <th>Sonuç / Yetki</th>
+                  <th style="width:60px;">Sil</th>
+                </tr>
+              </thead>
+              <tbody id="ocrBody"></tbody>
+            </table>
           </div>
         </div>
+      </div>
+
+      <div class="presets no-print">
+        <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
+        <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Başkan Oluru (Eko 2. Düzey)</button>
+        <button class="preset-btn" onclick="ornekYukle('prog34')">Başkan Oluru (Program 3./4. Düzey)</button>
+        <button class="preset-btn" onclick="ornekYukle('encumen')">Encümen (Program 2. Düzey)</button>
+        <button class="preset-btn" onclick="ornekYukle('meclis')">Meclis (Program 1. Düzey)</button>
+        <button class="preset-btn" onclick="ornekYukle('yedek_odenek')">Yedek Ödenekten (09)</button>
+        <button class="preset-btn" onclick="ornekYukle('personel_ici')">Personel ↔ Personel</button>
+      </div>
+
+      <div class="edit-banner no-print" id="editBanner">
+        <span id="editBannerText">✏️ <strong>Düzenleme Modu:</strong> Seçtiğiniz geçmiş kaydı düzenliyorsunuz. Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.</span>
+        <button class="btn-small" onclick="duzenlemeIptal()">İptal</button>
+      </div>
+
+      <div class="grid">
+        <!-- KAYNAK TERTİP -->
+        <div class="card" style="margin-bottom: 0;">
+          <h2><span class="badge-src">ÇIKAN</span> Kaynak Tertip</h2>
+          <div class="field">
+            <label for="srcKur">Kurumsal Kod (Müdürlük)</label>
+            <select id="srcKur">
+              <option value="" selected>-- Seçiniz --</option>
+              <option value="41113.02">41113.02</option>
+              <option value="41113.04">41113.04</option>
+              <option value="41113.05">41113.05</option>
+              <option value="41113.06">41113.06</option>
+              <option value="41113.07">41113.07</option>
+              <option value="41113.08">41113.08</option>
+              <option value="41113.09">41113.09</option>
+              <option value="41113.11">41113.11</option>
+              <option value="41113.12">41113.12</option>
+              <option value="41113.13">41113.13</option>
+              <option value="41113.14">41113.14</option>
+              <option value="41113.15">41113.15</option>
+              <option value="41113.16">41113.16</option>
+              <option value="41113.19">41113.19</option>
+              <option value="41113.21">41113.21</option>
+              <option value="41113.22">41113.22</option>
+              <option value="41113.26">41113.26</option>
+              <option value="41113.27">41113.27</option>
+              <option value="41113.34">41113.34</option>
+              <option value="41113.39">41113.39</option>
+              <option value="41113.51">41113.51</option>
+              <option value="41113.52">41113.52</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="srcProg">Program Sınıflandırması</label>
+            <input type="text" id="srcProg" placeholder="Örn: 21.51.136.94" value="" />
+          </div>
+          <div class="field">
+            <label for="srcFin">Finansman Tipi Kodu</label>
+            <select id="srcFin">
+              <option value="" selected>-- Seçiniz --</option>
+              <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
+              <option value="05">05 - Mahalli İdareler</option>
+              <option value="06">06 - Özel Ödenekler</option>
+              <option value="07">07 - Dış Proje Kredileri</option>
+              <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="srcEko">Ekonomik Kod</label>
+            <input type="text" id="srcEko" placeholder="Örn: 03.07.10.90 veya 09.01.10.01" value="" />
+            <div class="hint" id="srcEkoHint"></div>
+          </div>
+        </div>
+
+        <!-- HEDEF TERTİP -->
+        <div class="card" style="margin-bottom: 0;">
+          <h2><span class="badge-dst">GİREN</span> Hedef Tertip</h2>
+          <div class="field">
+            <label for="dstKur">Kurumsal Kod (Müdürlük)</label>
+            <select id="dstKur">
+              <option value="" selected>-- Seçiniz --</option>
+              <option value="41113.02">41113.02</option>
+              <option value="41113.04">41113.04</option>
+              <option value="41113.05">41113.05</option>
+              <option value="41113.06">41113.06</option>
+              <option value="41113.07">41113.07</option>
+              <option value="41113.08">41113.08</option>
+              <option value="41113.09">41113.09</option>
+              <option value="41113.11">41113.11</option>
+              <option value="41113.12">41113.12</option>
+              <option value="41113.13">41113.13</option>
+              <option value="41113.14">41113.14</option>
+              <option value="41113.15">41113.15</option>
+              <option value="41113.16">41113.16</option>
+              <option value="41113.19">41113.19</option>
+              <option value="41113.21">41113.21</option>
+              <option value="41113.22">41113.22</option>
+              <option value="41113.26">41113.26</option>
+              <option value="41113.27">41113.27</option>
+              <option value="41113.34">41113.34</option>
+              <option value="41113.39">41113.39</option>
+              <option value="41113.51">41113.51</option>
+              <option value="41113.52">41113.52</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dstProg">Program Sınıflandırması</label>
+            <input type="text" id="dstProg" placeholder="Örn: 21.51.136.94" value="" />
+          </div>
+          <div class="field">
+            <label for="dstFin">Finansman Tipi Kodu</label>
+            <select id="dstFin">
+              <option value="" selected>-- Seçiniz --</option>
+              <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
+              <option value="05">05 - Mahalli İdareler</option>
+              <option value="06">06 - Özel Ödenekler</option>
+              <option value="07">07 - Dış Proje Kredileri</option>
+              <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dstEko">Ekonomik Kod</label>
+            <input type="text" id="dstEko" placeholder="Örn: 03.07.10.90" value="" />
+            <div class="hint" id="dstEkoHint"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TUTAR, TARİH VE ÖZEL ŞARTLAR -->
+      <div class="card" style="margin-top: 16px;">
+        <div class="grid-3" style="margin-bottom: 12px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="tutar">Aktarma Tutarı (TL)</label>
+            <input type="text" id="tutar" placeholder="Örn: 5.000.000,00" value="" />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="kayitTarih">İşlem Tarih ve Saati (Düzenlenebilir)</label>
+            <input type="text" id="kayitTarih" placeholder="Boş bırakırsanız şu anki tarih/saat" value="" />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="aciklama">Kısa Gerekçe / Açıklama</label>
+            <input type="text" id="aciklama" placeholder="Örn: Ödenek yetersizliğinin giderilmesi" value="" />
+          </div>
+        </div>
+
+        <!-- MADDE 38: YEDEK ÖDENEK ÖZEL ALANI -->
+        <div class="sub-option yedek-box" id="yedekBox">
+          <div style="font-weight:700; color:#1e40af; margin-bottom:8px; font-size:0.9rem;">
+            ℹ️ Madde 38 — 09 Yedek Ödenek Aktarması Algılandı (Encümen Yetkili)
+          </div>
+          <label class="checkbox-row" style="margin-bottom:6px;">
+            <input type="checkbox" id="chkYedekYeniTertip" />
+            <span><strong>Madde 38/2:</strong> Bütçede tertibi bulunmayan zorunlu bir hizmet için <strong>yeni tertip açılarak</strong> aktarma yapılacaktır.</span>
+          </label>
+          <label class="checkbox-row" style="margin-bottom:6px;">
+            <input type="checkbox" id="chkYedekOzelAmac" />
+            <span><strong>Madde 38/1:</strong> Bu kaynak, <em>09-Yedek Ödenek dışındaki</em> belirli bir amaç için ayrılmış yedek ödenektir.</span>
+          </label>
+          <label class="checkbox-row" id="yedekAmacUygunRow" style="display:none; margin-left:22px; margin-bottom:0;">
+            <input type="checkbox" id="chkYedekAmacUygun" checked />
+            <span>Aktarma, konulduğu amaca <strong>uygun olarak</strong> kullanılacaktır.</span>
+          </label>
+        </div>
+
+        <label style="margin: 12px 0 8px;">Madde 36 (4. ve 5. Fıkra) Özel Kontrol Durumları:</label>
+        <div class="checkbox-grid">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkAktarilmis" />
+            <span><strong>36/4-b:</strong> Kaynak tertibe daha önce aktarma yapılmıştır.</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkYedektenGelen" />
+            <span><strong>36/4-c:</strong> Kaynak tertibe yedek ödenekten (09) aktarma yapılmıştır.</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkProje" />
+            <span><strong>36/4-ç:</strong> Kaynak tertip projeye bağlı bir yatırım tertibidir.</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkMevzuatYasak" />
+            <span><strong>36/4-d:</strong> Özel mevzuatında aktarma yapılmaması öngörülmüştür.</span>
+          </label>
+        </div>
+
+        <div class="sub-option" id="proje100Box">
+          <label class="checkbox-row" style="margin:0;">
+            <input type="checkbox" id="chkProje100" />
+            <span><strong>Madde 36/5 İstisnası:</strong> Bu projeye dayalı iş <strong>fiziksel olarak %100 gerçekleşmiştir</strong>.</span>
+          </label>
+        </div>
+
+        <div class="sub-option" id="sartliBox">
+          <label class="checkbox-row" style="margin:0;">
+            <input type="checkbox" id="chkSamePurpose" checked />
+            <span><strong>08 - Bağış/Özel Gelir:</strong> Harcama amacı ve bağış şartı değişmemektedir (yalnızca yürütücü müdürlük değişiyor).</span>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" onclick="kontrolEt('check')">🔍 Kontrol Et</button>
+          <button class="btn-purple" id="btnSepetEkle" onclick="kontrolEt('addBatch')">➕ Toplu Yazıya Ekle</button>
+          <button class="btn-save" id="btnKaydet" onclick="kontrolEt('save')">💾 Kaydet</button>
+          <button class="btn-secondary" onclick="temizle()">Temizle</button>
+        </div>
+      </div>
+
+      <!-- SONUÇ VE KARAR METNİ ALANI -->
+      <div id="resultBox" class="result"></div>
+
+      <!-- TOPLU AKTARMA (AYNI YAZIDA ÇOKLU GİRİŞ / ÇIKIŞ) -->
+      <div class="card batch-card no-print" id="batchCard" style="display:none;">
+        <h2>
+          <span>📄 Toplu Yazı Sepeti (<span id="batchCount">0</span> kalem) — Toplam: <span id="batchTotal">0,00 TL</span></span>
+          <span style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="sepetiGecmiseKaydet()">💾 Sepeti Geçmişe Kaydet</button>
+            <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="topluMetinOlustur()">📝 Toplu Karar / Olur Metni Oluştur</button>
+            <button class="btn-small btn-danger" onclick="sepetiTemizle()">Sepeti Boşalt</button>
+          </span>
+        </h2>
         <div class="table-wrap">
           <table class="history-table">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Çıkan Tertip</th>
-                <th>Giren Tertip</th>
+                <th>Çıkan (Kaynak)</th>
+                <th>Giren (Hedef)</th>
                 <th>Tutar (TL) — Düzenlenebilir</th>
-                <th>Sonuç / Yetki</th>
-                <th style="width:60px;">Sil</th>
+                <th>Yetki</th>
+                <th style="width:120px;">İşlem</th>
               </tr>
             </thead>
-            <tbody id="ocrBody"></tbody>
+            <tbody id="batchBody"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <div class="presets no-print">
-      <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('ust_yonetici')">Başkan Oluru (Eko 2. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('prog34')">Başkan Oluru (Program 3./4. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('encumen')">Encümen (Program 2. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('meclis')">Meclis (Program 1. Düzey)</button>
-      <button class="preset-btn" onclick="ornekYukle('yedek_odenek')">Yedek Ödenekten (09)</button>
-      <button class="preset-btn" onclick="ornekYukle('personel_ici')">Personel ↔ Personel</button>
-    </div>
+    <!-- SAYFA 2: GEÇMİŞ KONTROLLER (AYRI SAYFA) -->
+    <div id="pageHistory" class="page-view">
+      <div class="card" id="historyCard">
+        <h2>
+          <span>📜 Geçmiş Kontroller (<span id="historyCount">0</span>)</span>
+          <span style="display:flex; gap:8px; flex-wrap:wrap;" class="no-print">
+            <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="tumunuAktarimYapildi(true)">✅ Tümünü Aktarım Yapıldı İşaretle</button>
+            <button class="btn-small" onclick="csvIndir()">📥 Excel / CSV İndir</button>
+            <button class="btn-small btn-danger" onclick="gecmisiTemizle()">Tümünü Temizle</button>
+          </span>
+        </h2>
 
-    <div class="edit-banner no-print" id="editBanner">
-      <span id="editBannerText">✏️ <strong>Düzenleme Modu:</strong> Seçtiğiniz geçmiş kaydı düzenliyorsunuz. Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.</span>
-      <button class="btn-small" onclick="duzenlemeIptal()">İptal</button>
-    </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">Toplam Kayıt</div>
+            <div class="stat-val" id="statTotal">0</div>
+          </div>
+          <div class="stat-box done">
+            <div class="stat-label">Aktarım Yapıldı</div>
+            <div class="stat-val" id="statDone">0</div>
+          </div>
+          <div class="stat-box pending">
+            <div class="stat-label">Bekleyen</div>
+            <div class="stat-val" id="statPending">0</div>
+          </div>
+        </div>
 
-    <div class="grid">
-      <!-- KAYNAK TERTİP -->
-      <div class="card" style="margin-bottom: 0;">
-        <h2><span class="badge-src">ÇIKAN</span> Kaynak Tertip</h2>
-        <div class="field">
-          <label for="srcKur">Kurumsal Kod (Müdürlük)</label>
-          <select id="srcKur">
-            <option value="" selected>-- Seçiniz --</option>
-            <option value="41113.02">41113.02</option>
-            <option value="41113.04">41113.04</option>
-            <option value="41113.05">41113.05</option>
-            <option value="41113.06">41113.06</option>
-            <option value="41113.07">41113.07</option>
-            <option value="41113.08">41113.08</option>
-            <option value="41113.09">41113.09</option>
-            <option value="41113.11">41113.11</option>
-            <option value="41113.12">41113.12</option>
-            <option value="41113.13">41113.13</option>
-            <option value="41113.14">41113.14</option>
-            <option value="41113.15">41113.15</option>
-            <option value="41113.16">41113.16</option>
-            <option value="41113.19">41113.19</option>
-            <option value="41113.21">41113.21</option>
-            <option value="41113.22">41113.22</option>
-            <option value="41113.26">41113.26</option>
-            <option value="41113.27">41113.27</option>
-            <option value="41113.34">41113.34</option>
-            <option value="41113.39">41113.39</option>
-            <option value="41113.51">41113.51</option>
-            <option value="41113.52">41113.52</option>
-          </select>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Aktarım Durumu</th>
+                <th>Tarih / Saat</th>
+                <th>Çıkan Tertip</th>
+                <th>Giren Tertip</th>
+                <th>Tutar (TL)</th>
+                <th>Sonuç / Yetki</th>
+                <th class="no-print" style="width:120px;">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="7" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="field">
-          <label for="srcProg">Program Sınıflandırması</label>
-          <input type="text" id="srcProg" placeholder="Örn: 21.51.136.94" value="" />
-        </div>
-        <div class="field">
-          <label for="srcFin">Finansman Tipi Kodu</label>
-          <select id="srcFin">
-            <option value="" selected>-- Seçiniz --</option>
-            <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
-            <option value="05">05 - Mahalli İdareler</option>
-            <option value="06">06 - Özel Ödenekler</option>
-            <option value="07">07 - Dış Proje Kredileri</option>
-            <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="srcEko">Ekonomik Kod</label>
-          <input type="text" id="srcEko" placeholder="Örn: 03.07.10.90 veya 09.01.10.01" value="" />
-          <div class="hint" id="srcEkoHint"></div>
-        </div>
-      </div>
-
-      <!-- HEDEF TERTİP -->
-      <div class="card" style="margin-bottom: 0;">
-        <h2><span class="badge-dst">GİREN</span> Hedef Tertip</h2>
-        <div class="field">
-          <label for="dstKur">Kurumsal Kod (Müdürlük)</label>
-          <select id="dstKur">
-            <option value="" selected>-- Seçiniz --</option>
-            <option value="41113.02">41113.02</option>
-            <option value="41113.04">41113.04</option>
-            <option value="41113.05">41113.05</option>
-            <option value="41113.06">41113.06</option>
-            <option value="41113.07">41113.07</option>
-            <option value="41113.08">41113.08</option>
-            <option value="41113.09">41113.09</option>
-            <option value="41113.11">41113.11</option>
-            <option value="41113.12">41113.12</option>
-            <option value="41113.13">41113.13</option>
-            <option value="41113.14">41113.14</option>
-            <option value="41113.15">41113.15</option>
-            <option value="41113.16">41113.16</option>
-            <option value="41113.19">41113.19</option>
-            <option value="41113.21">41113.21</option>
-            <option value="41113.22">41113.22</option>
-            <option value="41113.26">41113.26</option>
-            <option value="41113.27">41113.27</option>
-            <option value="41113.34">41113.34</option>
-            <option value="41113.39">41113.39</option>
-            <option value="41113.51">41113.51</option>
-            <option value="41113.52">41113.52</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="dstProg">Program Sınıflandırması</label>
-          <input type="text" id="dstProg" placeholder="Örn: 21.51.136.94" value="" />
-        </div>
-        <div class="field">
-          <label for="dstFin">Finansman Tipi Kodu</label>
-          <select id="dstFin">
-            <option value="" selected>-- Seçiniz --</option>
-            <option value="01">01 - Genel Bütçe / Öz Gelirler</option>
-            <option value="05">05 - Mahalli İdareler</option>
-            <option value="06">06 - Özel Ödenekler</option>
-            <option value="07">07 - Dış Proje Kredileri</option>
-            <option value="08">08 - Bağış ve Yardımlar / Şartlı Özel Gelir</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="dstEko">Ekonomik Kod</label>
-          <input type="text" id="dstEko" placeholder="Örn: 03.07.10.90" value="" />
-          <div class="hint" id="dstEkoHint"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TUTAR, TARİH VE ÖZEL ŞARTLAR -->
-    <div class="card" style="margin-top: 16px;">
-      <div class="grid-3" style="margin-bottom: 12px;">
-        <div class="field" style="margin-bottom:0;">
-          <label for="tutar">Aktarma Tutarı (TL)</label>
-          <input type="text" id="tutar" placeholder="Örn: 5.000.000,00" value="" />
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label for="kayitTarih">İşlem Tarih ve Saati (Düzenlenebilir)</label>
-          <input type="text" id="kayitTarih" placeholder="Boş bırakırsanız şu anki tarih/saat" value="" />
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label for="aciklama">Kısa Gerekçe / Açıklama</label>
-          <input type="text" id="aciklama" placeholder="Örn: Ödenek yetersizliğinin giderilmesi" value="" />
-        </div>
-      </div>
-
-      <!-- MADDE 38: YEDEK ÖDENEK ÖZEL ALANI -->
-      <div class="sub-option yedek-box" id="yedekBox">
-        <div style="font-weight:700; color:#1e40af; margin-bottom:8px; font-size:0.9rem;">
-          ℹ️ Madde 38 — 09 Yedek Ödenek Aktarması Algılandı (Encümen Yetkili)
-        </div>
-        <label class="checkbox-row" style="margin-bottom:6px;">
-          <input type="checkbox" id="chkYedekYeniTertip" />
-          <span><strong>Madde 38/2:</strong> Bütçede tertibi bulunmayan zorunlu bir hizmet için <strong>yeni tertip açılarak</strong> aktarma yapılacaktır.</span>
-        </label>
-        <label class="checkbox-row" style="margin-bottom:6px;">
-          <input type="checkbox" id="chkYedekOzelAmac" />
-          <span><strong>Madde 38/1:</strong> Bu kaynak, <em>09-Yedek Ödenek dışındaki</em> belirli bir amaç için ayrılmış yedek ödenektir.</span>
-        </label>
-        <label class="checkbox-row" id="yedekAmacUygunRow" style="display:none; margin-left:22px; margin-bottom:0;">
-          <input type="checkbox" id="chkYedekAmacUygun" checked />
-          <span>Aktarma, konulduğu amaca <strong>uygun olarak</strong> kullanılacaktır.</span>
-        </label>
-      </div>
-
-      <label style="margin: 12px 0 8px;">Madde 36 (4. ve 5. Fıkra) Özel Kontrol Durumları:</label>
-      <div class="checkbox-grid">
-        <label class="checkbox-row">
-          <input type="checkbox" id="chkAktarilmis" />
-          <span><strong>36/4-b:</strong> Kaynak tertibe daha önce aktarma yapılmıştır.</span>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="chkYedektenGelen" />
-          <span><strong>36/4-c:</strong> Kaynak tertibe yedek ödenekten (09) aktarma yapılmıştır.</span>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="chkProje" />
-          <span><strong>36/4-ç:</strong> Kaynak tertip projeye bağlı bir yatırım tertibidir.</span>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="chkMevzuatYasak" />
-          <span><strong>36/4-d:</strong> Özel mevzuatında aktarma yapılmaması öngörülmüştür.</span>
-        </label>
-      </div>
-
-      <div class="sub-option" id="proje100Box">
-        <label class="checkbox-row" style="margin:0;">
-          <input type="checkbox" id="chkProje100" />
-          <span><strong>Madde 36/5 İstisnası:</strong> Bu projeye dayalı iş <strong>fiziksel olarak %100 gerçekleşmiştir</strong>.</span>
-        </label>
-      </div>
-
-      <div class="sub-option" id="sartliBox">
-        <label class="checkbox-row" style="margin:0;">
-          <input type="checkbox" id="chkSamePurpose" checked />
-          <span><strong>08 - Bağış/Özel Gelir:</strong> Harcama amacı ve bağış şartı değişmemektedir (yalnızca yürütücü müdürlük değişiyor).</span>
-        </label>
-      </div>
-
-      <div class="actions">
-        <button class="btn-primary" onclick="kontrolEt('check')">🔍 Kontrol Et</button>
-        <button class="btn-purple" id="btnSepetEkle" onclick="kontrolEt('addBatch')">➕ Toplu Yazıya Ekle</button>
-        <button class="btn-save" id="btnKaydet" onclick="kontrolEt('save')">💾 Kaydet</button>
-        <button class="btn-secondary" onclick="temizle()">Temizle</button>
-      </div>
-    </div>
-
-    <!-- SONUÇ VE KARAR METNİ ALANI -->
-    <div id="resultBox" class="result"></div>
-
-    <!-- TOPLU AKTARMA (AYNI YAZIDA ÇOKLU GİRİŞ / ÇIKIŞ) -->
-    <div class="card batch-card no-print" id="batchCard" style="display:none;">
-      <h2>
-        <span>📄 Toplu Yazı Sepeti (<span id="batchCount">0</span> kalem) — Toplam: <span id="batchTotal">0,00 TL</span></span>
-        <span style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="sepetiGecmiseKaydet()">💾 Sepeti Geçmişe Kaydet</button>
-          <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="topluMetinOlustur()">📝 Toplu Karar / Olur Metni Oluştur</button>
-          <button class="btn-small btn-danger" onclick="sepetiTemizle()">Sepeti Boşalt</button>
-        </span>
-      </h2>
-      <div class="table-wrap">
-        <table class="history-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Çıkan (Kaynak)</th>
-              <th>Giren (Hedef)</th>
-              <th>Tutar (TL) — Düzenlenebilir</th>
-              <th>Yetki</th>
-              <th style="width:120px;">İşlem</th>
-            </tr>
-          </thead>
-          <tbody id="batchBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- GEÇMİŞ KONTROLLER VE CSV AKTARIMI -->
-    <div class="card" id="historyCard">
-      <h2>
-        <span>Geçmiş Kontroller (<span id="historyCount">0</span>)</span>
-        <span style="display:flex; gap:8px;" class="no-print">
-          <button class="btn-small" onclick="csvIndir()">📥 Excel / CSV İndir</button>
-          <button class="btn-small btn-danger" onclick="gecmisiTemizle()">Tümünü Temizle</button>
-        </span>
-      </h2>
-      <div class="table-wrap">
-        <table class="history-table">
-          <thead>
-            <tr>
-              <th>Tarih / Saat</th>
-              <th>Çıkan Tertip</th>
-              <th>Giren Tertip</th>
-              <th>Tutar (TL)</th>
-              <th>Sonuç / Yetki</th>
-              <th class="no-print" style="width:120px;">İşlem</th>
-            </tr>
-          </thead>
-          <tbody id="historyBody">
-            <tr><td colspan="6" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>
-          </tbody>
-        </table>
       </div>
     </div>
 
@@ -672,6 +790,15 @@
     let duzenlenenSepetIndex = null;
     let topluListe = sepetGetir();
     let ocrListe = [];
+
+    function sayfaDegistir(sayfa) {
+      document.getElementById('pageControl').classList.toggle('active', sayfa === 'control');
+      document.getElementById('pageHistory').classList.toggle('active', sayfa === 'history');
+      document.getElementById('tabControl').classList.toggle('active', sayfa === 'control');
+      document.getElementById('tabHistory').classList.toggle('active', sayfa === 'history');
+      if (sayfa === 'history') gecmisiCiz();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     const ekoIsimleri = {
       '01': 'Personel Giderleri',
@@ -773,6 +900,7 @@
       const items = (e.clipboardData || e.originalEvent.clipboardData).items;
       for (const item of items) {
         if (item.type.indexOf('image') === 0) {
+          sayfaDegistir('control');
           resimOku(item.getAsFile());
           break;
         }
@@ -830,6 +958,7 @@
                 aciklama: "Excel'den yüklendi",
                 isYedekKaynak: kontrol.isYedekKaynak,
                 yeniTertip: false,
+                aktarimYapildi: false,
                 formData: kontrol.formData
               });
             }
@@ -888,6 +1017,7 @@
               aciklama: 'Resimden okundu',
               isYedekKaynak: kontrol.isYedekKaynak,
               yeniTertip: false,
+              aktarimYapildi: false,
               formData: kontrol.formData
             });
           }
@@ -962,9 +1092,9 @@
       const list = gecmisGetir();
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...ocrListe, ...list].slice(0, 100)));
       gecmisiCiz();
-      alert(`${ocrListe.length} kalem Geçmiş Kontroller tablosuna kaydedildi.`);
+      alert(`${ocrListe.length} kalem Geçmiş Kontroller sayfasına kaydedildi.`);
       ocrTemizle();
-      document.getElementById('historyCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      sayfaDegistir('history');
     }
 
     function sepetGetir() {
@@ -1140,12 +1270,29 @@
     function gecmisKaydet(kayit) {
       const list = gecmisGetir();
       if (duzenlenenIndex !== null && list[duzenlenenIndex]) {
+        kayit.aktarimYapildi = !!list[duzenlenenIndex].aktarimYapildi;
         list[duzenlenenIndex] = kayit;
         duzenlemeIptal();
       } else {
         list.unshift(kayit);
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 100)));
+      gecmisiCiz();
+    }
+
+    function aktarimDurumDegistir(index) {
+      const list = gecmisGetir();
+      if (!list[index]) return;
+      list[index].aktarimYapildi = !list[index].aktarimYapildi;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      gecmisiCiz();
+    }
+
+    function tumunuAktarimYapildi(durum) {
+      const list = gecmisGetir();
+      if (!list.length) return;
+      list.forEach(i => { i.aktarimYapildi = durum; });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       gecmisiCiz();
     }
 
@@ -1169,7 +1316,7 @@
       banner.style.display = 'flex';
       document.getElementById('btnKaydet').textContent = '✅ Güncelle ve Kaydet';
       guncelleArayuz();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      sayfaDegistir('control');
     }
 
     function kayitSil(index) {
@@ -1193,14 +1340,25 @@
 
     function gecmisiCiz() {
       const list = gecmisGetir();
+      const doneCount = list.filter(i => i.aktarimYapildi).length;
       document.getElementById('historyCount').textContent = list.length;
+      document.getElementById('navHistoryCount').textContent = list.length;
+      document.getElementById('statTotal').textContent = list.length;
+      document.getElementById('statDone').textContent = doneCount;
+      document.getElementById('statPending').textContent = list.length - doneCount;
+
       const tbody = document.getElementById('historyBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">Henüz kayıtlı kontrol bulunmuyor.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map((item, idx) => `
-        <tr>
+        <tr class="${item.aktarimYapildi ? 'row-done' : ''}">
+          <td>
+            <button type="button" class="status-toggle ${item.aktarimYapildi ? 'done' : ''}" onclick="aktarimDurumDegistir(${idx})">
+              ${item.aktarimYapildi ? '✅ Aktarım Yapıldı' : '⏳ İşaretle'}
+            </button>
+          </td>
           <td>${item.tarih}</td>
           <td>${item.srcTertip}</td>
           <td>${item.dstTertip}</td>
@@ -1298,11 +1456,13 @@
         durum: item.durum,
         yetki: item.yetki,
         aciklama: item.aciklama,
+        aktarimYapildi: false,
         formData: item.formData
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...yeniKayitlar, ...list].slice(0, 100)));
       gecmisiCiz();
-      alert(`Toplu yazı sepetindeki ${topluListe.length} kalem Geçmiş Kontroller tablosuna kaydedildi.`);
+      alert(`Toplu yazı sepetindeki ${topluListe.length} kalem Geçmiş Kontroller sayfasına kaydedildi.`);
+      sayfaDegistir('history');
     }
 
     function enUstYetkiBul(liste) {
@@ -1390,8 +1550,9 @@
         alert('Dışa aktarılacak kayıt bulunmuyor.');
         return;
       }
-      const baslik = ['Tarih', 'Kaynak Tertip', 'Hedef Tertip', 'Tutar (TL)', 'Durum', 'Yetki / Sonuç', 'Açıklama'];
+      const baslik = ['Aktarım Durumu', 'Tarih', 'Kaynak Tertip', 'Hedef Tertip', 'Tutar (TL)', 'Durum', 'Yetki / Sonuç', 'Açıklama'];
       const satirlar = list.map(i => [
+        i.aktarimYapildi ? 'Aktarım Yapıldı' : 'Bekliyor',
         i.tarih, i.srcTertip, i.dstTertip, i.tutar || '', i.durum === 'err' ? 'Yapılamaz' : 'Uygun', i.yetki, i.aciklama || ''
       ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
       const csv = '\uFEFF' + baslik.join(';') + '\n' + satirlar.join('\n');
@@ -1643,6 +1804,7 @@
           durum,
           yetki,
           aciklama,
+          aktarimYapildi: false,
           formData
         });
         document.getElementById('kayitTarih').value = '';
@@ -1661,6 +1823,7 @@
           aciklama,
           isYedekKaynak,
           yeniTertip: chkYedekYeniTertip,
+          aktarimYapildi: false,
           formData
         };
         if (duzenlenenSepetIndex !== null && topluListe[duzenlenenSepetIndex]) {
