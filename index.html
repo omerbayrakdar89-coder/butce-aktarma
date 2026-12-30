@@ -107,6 +107,11 @@
       justify-content: space-between;
       gap: 10px;
     }
+    .edit-banner.batch-mode {
+      background: #f3e8ff;
+      border-color: #a855f7;
+      color: #6b21a8;
+    }
 
     .field { margin-bottom: 12px; }
     label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
@@ -321,7 +326,7 @@
     </div>
 
     <div class="edit-banner no-print" id="editBanner">
-      <span>✏️ <strong>Düzenleme Modu:</strong> Seçtiğiniz geçmiş kaydı düzenliyorsunuz. Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.</span>
+      <span id="editBannerText">✏️ <strong>Düzenleme Modu:</strong> Seçtiğiniz geçmiş kaydı düzenliyorsunuz. Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.</span>
       <button class="btn-small" onclick="duzenlemeIptal()">İptal</button>
     </div>
 
@@ -505,7 +510,7 @@
 
       <div class="actions">
         <button class="btn-primary" onclick="kontrolEt('check')">🔍 Kontrol Et</button>
-        <button class="btn-purple" onclick="kontrolEt('addBatch')">➕ Toplu Yazıya Ekle</button>
+        <button class="btn-purple" id="btnSepetEkle" onclick="kontrolEt('addBatch')">➕ Toplu Yazıya Ekle</button>
         <button class="btn-save" id="btnKaydet" onclick="kontrolEt('save')">💾 Kaydet</button>
         <button class="btn-secondary" onclick="temizle()">Temizle</button>
       </div>
@@ -518,7 +523,8 @@
     <div class="card batch-card no-print" id="batchCard" style="display:none;">
       <h2>
         <span>📄 Toplu Yazı Sepeti (<span id="batchCount">0</span> kalem) — Toplam: <span id="batchTotal">0,00 TL</span></span>
-        <span style="display:flex; gap:8px;">
+        <span style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="sepetiGecmiseKaydet()">💾 Sepeti Geçmişe Kaydet</button>
           <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="topluMetinOlustur()">📝 Toplu Karar / Olur Metni Oluştur</button>
           <button class="btn-small btn-danger" onclick="sepetiTemizle()">Sepeti Boşalt</button>
         </span>
@@ -532,7 +538,7 @@
               <th>Giren (Hedef)</th>
               <th>Tutar (TL)</th>
               <th>Yetki</th>
-              <th style="width:70px;">Sil</th>
+              <th style="width:120px;">İşlem</th>
             </tr>
           </thead>
           <tbody id="batchBody"></tbody>
@@ -575,8 +581,10 @@
 
   <script>
     const STORAGE_KEY = 'kandira_butce_aktarma_gecmis_v1';
+    const BATCH_STORAGE_KEY = 'kandira_butce_aktarma_sepet_v1';
     let duzenlenenIndex = null;
-    let topluListe = [];
+    let duzenlenenSepetIndex = null;
+    let topluListe = sepetGetir();
 
     const ekoIsimleri = {
       '01': 'Personel Giderleri',
@@ -605,6 +613,18 @@
       return num.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function sepetGetir() {
+      try {
+        return JSON.parse(localStorage.getItem(BATCH_STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function sepetSakla() {
+      localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(topluListe));
+    }
+
     function guncelleArayuz() {
       const s = parcala(document.getElementById('srcEko').value)[0] || '';
       const d = parcala(document.getElementById('dstEko').value)[0] || '';
@@ -629,6 +649,30 @@
       document.getElementById(id).addEventListener('change', guncelleArayuz);
     });
     guncelleArayuz();
+
+    function formaDoldur(f, tarih = '') {
+      document.getElementById('kayitTarih').value = tarih || '';
+      if (!f) return;
+      document.getElementById('srcKur').value = f.srcKur || '';
+      document.getElementById('srcProg').value = f.srcProg || '';
+      document.getElementById('srcFin').value = f.srcFin || '';
+      document.getElementById('srcEko').value = f.srcEko || '';
+      document.getElementById('dstKur').value = f.dstKur || '';
+      document.getElementById('dstProg').value = f.dstProg || '';
+      document.getElementById('dstFin').value = f.dstFin || '';
+      document.getElementById('dstEko').value = f.dstEko || '';
+      document.getElementById('tutar').value = f.tutar || '';
+      document.getElementById('aciklama').value = f.aciklama || '';
+      document.getElementById('chkAktarilmis').checked = !!f.chkAktarilmis;
+      document.getElementById('chkYedektenGelen').checked = !!f.chkYedektenGelen;
+      document.getElementById('chkProje').checked = !!f.chkProje;
+      document.getElementById('chkProje100').checked = !!f.chkProje100;
+      document.getElementById('chkMevzuatYasak').checked = !!f.chkMevzuatYasak;
+      document.getElementById('chkSamePurpose').checked = f.chkSamePurpose !== false;
+      document.getElementById('chkYedekYeniTertip').checked = !!f.chkYedekYeniTertip;
+      document.getElementById('chkYedekOzelAmac').checked = !!f.chkYedekOzelAmac;
+      document.getElementById('chkYedekAmacUygun').checked = f.chkYedekAmacUygun !== false;
+    }
 
     function ornekYukle(tip) {
       duzenlemeIptal();
@@ -710,8 +754,12 @@
 
     function duzenlemeIptal() {
       duzenlenenIndex = null;
-      document.getElementById('editBanner').style.display = 'none';
+      duzenlenenSepetIndex = null;
+      const banner = document.getElementById('editBanner');
+      banner.style.display = 'none';
+      banner.classList.remove('batch-mode');
       document.getElementById('btnKaydet').textContent = '💾 Kaydet';
+      document.getElementById('btnSepetEkle').textContent = '➕ Toplu Yazıya Ekle';
     }
 
     function gecmisGetir() {
@@ -739,36 +787,19 @@
       const item = list[index];
       if (!item) return;
 
-      document.getElementById('kayitTarih').value = item.tarih || '';
-
+      duzenlemeIptal();
       if (item.formData) {
-        const f = item.formData;
-        document.getElementById('srcKur').value = f.srcKur || '';
-        document.getElementById('srcProg').value = f.srcProg || '';
-        document.getElementById('srcFin').value = f.srcFin || '';
-        document.getElementById('srcEko').value = f.srcEko || '';
-        document.getElementById('dstKur').value = f.dstKur || '';
-        document.getElementById('dstProg').value = f.dstProg || '';
-        document.getElementById('dstFin').value = f.dstFin || '';
-        document.getElementById('dstEko').value = f.dstEko || '';
-        document.getElementById('tutar').value = f.tutar || '';
-        document.getElementById('aciklama').value = f.aciklama || '';
-        document.getElementById('chkAktarilmis').checked = !!f.chkAktarilmis;
-        document.getElementById('chkYedektenGelen').checked = !!f.chkYedektenGelen;
-        document.getElementById('chkProje').checked = !!f.chkProje;
-        document.getElementById('chkProje100').checked = !!f.chkProje100;
-        document.getElementById('chkMevzuatYasak').checked = !!f.chkMevzuatYasak;
-        document.getElementById('chkSamePurpose').checked = f.chkSamePurpose !== false;
-        document.getElementById('chkYedekYeniTertip').checked = !!f.chkYedekYeniTertip;
-        document.getElementById('chkYedekOzelAmac').checked = !!f.chkYedekOzelAmac;
-        document.getElementById('chkYedekAmacUygun').checked = f.chkYedekAmacUygun !== false;
+        formaDoldur(item.formData, item.tarih || '');
       } else {
+        document.getElementById('kayitTarih').value = item.tarih || '';
         document.getElementById('tutar').value = item.tutar || '';
         document.getElementById('aciklama').value = item.aciklama || '';
       }
 
       duzenlenenIndex = index;
-      document.getElementById('editBanner').style.display = 'flex';
+      const banner = document.getElementById('editBanner');
+      document.getElementById('editBannerText').innerHTML = '✏️ <strong>Düzenleme Modu (Geçmiş Kayıt):</strong> Değişikliği kaydetmek için <strong>Güncelle ve Kaydet</strong> butonuna basın.';
+      banner.style.display = 'flex';
       document.getElementById('btnKaydet').textContent = '✅ Güncelle ve Kaydet';
       guncelleArayuz();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -836,21 +867,72 @@
           <td>${item.dstTertip}</td>
           <td>${item.tutar || '-'}</td>
           <td class="tag-${item.durum}">${item.yetki}</td>
-          <td><button class="btn-small btn-danger" onclick="sepettenSil(${idx})">Sil</button></td>
+          <td>
+            <div class="row-actions">
+              <button class="btn-small btn-edit" onclick="sepetDuzenle(${idx})">Düzenle</button>
+              <button class="btn-small btn-danger" onclick="sepettenSil(${idx})">Sil</button>
+            </div>
+          </td>
         </tr>
       `).join('');
     }
 
+    function sepetDuzenle(idx) {
+      const item = topluListe[idx];
+      if (!item) return;
+
+      duzenlemeIptal();
+      if (item.formData) {
+        formaDoldur(item.formData, item.tarih || '');
+      } else {
+        document.getElementById('tutar').value = item.tutar || '';
+        document.getElementById('aciklama').value = item.aciklama || '';
+      }
+
+      duzenlenenSepetIndex = idx;
+      const banner = document.getElementById('editBanner');
+      banner.classList.add('batch-mode');
+      document.getElementById('editBannerText').innerHTML = `✏️ <strong>Toplu Sepet Düzenleme (${idx + 1}. kalem):</strong> Değişikliği kaydetmek için <strong>Toplu Yazıda Güncelle</strong> butonuna basın.`;
+      banner.style.display = 'flex';
+      document.getElementById('btnSepetEkle').textContent = '✅ Toplu Yazıda Güncelle';
+      guncelleArayuz();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function sepettenSil(idx) {
       topluListe.splice(idx, 1);
+      if (duzenlenenSepetIndex === idx) duzenlemeIptal();
+      sepetSakla();
       sepetiCiz();
     }
 
     function sepetiTemizle() {
       if (confirm('Toplu yazı sepetindeki tüm kalemleri silmek istiyor musunuz?')) {
         topluListe = [];
+        duzenlemeIptal();
+        sepetSakla();
         sepetiCiz();
       }
+    }
+
+    function sepetiGecmiseKaydet() {
+      if (!topluListe.length) return;
+      const tarihVarsayilan = document.getElementById('kayitTarih').value.trim() ||
+        new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+      const list = gecmisGetir();
+      const yeniKayitlar = topluListe.map(item => ({
+        tarih: item.tarih || tarihVarsayilan,
+        srcTertip: item.srcTertip,
+        dstTertip: item.dstTertip,
+        tutar: item.tutar,
+        durum: item.durum,
+        yetki: item.yetki,
+        aciklama: item.aciklama,
+        formData: item.formData
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...yeniKayitlar, ...list].slice(0, 100)));
+      gecmisiCiz();
+      alert(`Toplu yazı sepetindeki ${topluListe.length} kalem Geçmiş Kontroller tablosuna kaydedildi.`);
     }
 
     function enUstYetkiBul(liste) {
@@ -862,7 +944,7 @@
 
     function topluMetinOlustur() {
       if (!topluListe.length) return;
-      const bugun = new Date().toLocaleDateString('tr-TR');
+      const bugun = document.getElementById('kayitTarih').value.trim() || new Date().toLocaleDateString('tr-TR');
       const toplam = topluListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
       const hasMd36 = topluListe.some(i => !i.isYedekKaynak);
       const hasMd38 = topluListe.some(i => i.isYedekKaynak);
@@ -1172,8 +1254,17 @@
       box.innerHTML = `${decisionBanner}${tablo}${liste}${kararHtml}`;
       box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
+      const formData = {
+        srcKur, srcProg, srcFin, srcEko,
+        dstKur, dstProg, dstFin, dstEko,
+        tutar, aciklama,
+        chkAktarilmis, chkYedektenGelen, chkProje, chkProje100,
+        chkMevzuatYasak, chkSamePurpose,
+        chkYedekYeniTertip, chkYedekOzelAmac, chkYedekAmacUygun
+      };
+      const tarihKayit = kayitTarihInput || new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+
       if (mod === 'save') {
-        const tarihKayit = kayitTarihInput || new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
         gecmisKaydet({
           tarih: tarihKayit,
           srcTertip,
@@ -1182,14 +1273,7 @@
           durum,
           yetki,
           aciklama,
-          formData: {
-            srcKur, srcProg, srcFin, srcEko,
-            dstKur, dstProg, dstFin, dstEko,
-            tutar, aciklama,
-            chkAktarilmis, chkYedektenGelen, chkProje, chkProje100,
-            chkMevzuatYasak, chkSamePurpose,
-            chkYedekYeniTertip, chkYedekOzelAmac, chkYedekAmacUygun
-          }
+          formData
         });
         document.getElementById('kayitTarih').value = '';
       } else if (mod === 'addBatch') {
@@ -1197,7 +1281,8 @@
           alert('Bu kalem mevzuata göre yapılamadığı için toplu yazı sepetine eklenmedi.');
           return;
         }
-        topluListe.push({
+        const sepetItem = {
+          tarih: tarihKayit,
           srcTertip,
           dstTertip,
           tutar,
@@ -1205,13 +1290,22 @@
           yetki,
           aciklama,
           isYedekKaynak,
-          yeniTertip: chkYedekYeniTertip
-        });
+          yeniTertip: chkYedekYeniTertip,
+          formData
+        };
+        if (duzenlenenSepetIndex !== null && topluListe[duzenlenenSepetIndex]) {
+          topluListe[duzenlenenSepetIndex] = sepetItem;
+          duzenlemeIptal();
+        } else {
+          topluListe.push(sepetItem);
+        }
+        sepetSakla();
         sepetiCiz();
         document.getElementById('batchCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
+    sepetiCiz();
     gecmisiCiz();
   </script>
 </body>
