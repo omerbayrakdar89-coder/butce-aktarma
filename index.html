@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kandıra Belediyesi - Bütçe Aktarma (Münakale) Kontrol Aracı</title>
+  <!-- Tarayıcı içi OCR (Tesseract.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -33,7 +35,7 @@
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
-    .container { max-width: 1040px; margin: 0 auto; }
+    .container { max-width: 1060px; margin: 0 auto; }
 
     header { text-align: center; margin-bottom: 18px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; color: #0f172a; }
@@ -91,6 +93,34 @@
       border-bottom: 1px solid #e2e8f0;
       padding-bottom: 8px;
     }
+
+    /* OCR Kartı */
+    .ocr-card {
+      border: 2px dashed #3b82f6;
+      background: #eff6ff;
+    }
+    .ocr-dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px dashed #93c5fd;
+      text-align: center;
+      cursor: pointer;
+    }
+    .ocr-dropzone:hover { background: #f8fafc; }
+    .ocr-progress {
+      display: none;
+      margin-top: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #1e40af;
+    }
+    .ocr-results { display: none; margin-top: 12px; }
 
     .badge-src { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
     .badge-dst { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
@@ -304,7 +334,7 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      .presets, .actions, .no-print, #historyCard, #batchCard, footer { display: none !important; }
+      .presets, .actions, .no-print, #ocrCard, #historyCard, #batchCard, footer { display: none !important; }
     }
   </style>
 </head>
@@ -314,6 +344,45 @@
       <h1>Kandıra Belediyesi Bütçe Aktarma Kontrol Aracı</h1>
       <p>Mahalli İdareler Bütçe ve Muhasebe Yönetmeliği <strong>Madde 36 &amp; Madde 38 (Yedek Ödenek)</strong></p>
     </header>
+
+    <!-- RESİMDEN (OCR) OTOMATİK KONTROL VE KAYDETME -->
+    <div class="card ocr-card no-print" id="ocrCard">
+      <h2>
+        <span>📸 Resimden (Ekran Görüntüsü) Otomatik Kontrol &amp; Kaydet</span>
+        <span style="font-size:0.78rem; font-weight:500; color:#1e40af;">Ctrl+V ile de yapıştırabilirsiniz</span>
+      </h2>
+      <div class="ocr-dropzone" onclick="document.getElementById('ocrFile').click()">
+        <div style="font-size:1.1rem; font-weight:700; color:#1e40af;">🖼️ Tablo Resmini Seçin veya Buraya Sürükleyin</div>
+        <div style="font-size:0.82rem; color:#64748b;">Çıkan Tertip, Giren Tertip ve Tutar sütunları otomatik okunur, kontrol edilir ve tek tıkla kaydedilir.</div>
+        <input type="file" id="ocrFile" accept="image/*" style="display:none;" />
+      </div>
+      <div class="ocr-progress" id="ocrProgress">⏳ Resim okunuyor, lütfen bekleyin...</div>
+      <div class="ocr-results" id="ocrResults">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <strong id="ocrSummaryText">Bulunan Kayıtlar:</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-small" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="ocrSepeteEkle()">➕ Tümünü Toplu Sepete Ekle</button>
+            <button class="btn-small" style="background:#059669; color:#fff; border-color:#059669;" onclick="ocrGecmiseKaydet()">💾 Tümünü Geçmişe Kaydet</button>
+            <button class="btn-small btn-danger" onclick="ocrTemizle()">Kapat</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Çıkan Tertip</th>
+                <th>Giren Tertip</th>
+                <th>Tutar (TL)</th>
+                <th>Sonuç / Yetki</th>
+                <th style="width:60px;">Sil</th>
+              </tr>
+            </thead>
+            <tbody id="ocrBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
     <div class="presets no-print">
       <button class="preset-btn" onclick="ornekYukle('eko34')">Onaysız (Eko 3./4. Düzey)</button>
@@ -585,6 +654,7 @@
     let duzenlenenIndex = null;
     let duzenlenenSepetIndex = null;
     let topluListe = sepetGetir();
+    let ocrListe = [];
 
     const ekoIsimleri = {
       '01': 'Personel Giderleri',
@@ -611,6 +681,181 @@
 
     function formatTutar(num) {
       return num.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function tertipParcala(tertip) {
+      const p = parcala(tertip);
+      // Beklenen format: 41113.04.98.901.9010.108.05.03.04.70.01 (11 parça)
+      if (p.length >= 11) {
+        return {
+          kur: p.slice(0, 2).join('.'),
+          prog: p.slice(2, 6).join('.'),
+          fin: p[6],
+          eko: p.slice(7, 11).join('.')
+        };
+      }
+      return null;
+    }
+
+    function hizliYetkiHesapla(srcTertip, dstTertip) {
+      const s = tertipParcala(srcTertip);
+      const d = tertipParcala(dstTertip);
+      if (!s || !d) return { durum: 'warn', yetki: 'Tertip Kodunu Kontrol Et', isYedekKaynak: false, formData: null };
+
+      const sp = parcala(s.prog), dp = parcala(d.prog);
+      const se = parcala(s.eko), de = parcala(d.eko);
+      const isYedekKaynak = se[0] === '09';
+
+      let durum = 'ok', yetki = '';
+      if (s.fin !== d.fin) {
+        durum = 'err'; yetki = 'Yapılamaz (Finansman Farklı)';
+      } else if (isYedekKaynak) {
+        durum = 'ok'; yetki = 'Encümen Kararı (Madde 38)';
+      } else if (se[0] === '01' && de[0] !== '01') {
+        durum = 'err'; yetki = 'Yapılamaz (Personel 01)';
+      } else if ((sp[0] || '') !== (dp[0] || '')) {
+        durum = 'warn'; yetki = 'Meclis Kararı';
+      } else if ((sp[1] || '') !== (dp[1] || '')) {
+        durum = 'ok'; yetki = 'Encümen Kararı';
+      } else if ((sp[2] || '') !== (dp[2] || '') || (sp[3] || '') !== (dp[3] || '') || se[0] !== de[0] || se[1] !== de[1] || s.kur !== d.kur) {
+        durum = 'ok'; yetki = 'Başkan Oluru';
+      } else if ((se[2] || '') !== (de[2] || '') || (se[3] || '') !== (de[3] || '')) {
+        durum = 'info'; yetki = 'Onaya Gerek Yok';
+      } else {
+        durum = 'info'; yetki = 'Değişiklik Yok';
+      }
+
+      return {
+        durum,
+        yetki,
+        isYedekKaynak,
+        formData: {
+          srcKur: s.kur, srcProg: s.prog, srcFin: s.fin, srcEko: s.eko,
+          dstKur: d.kur, dstProg: d.prog, dstFin: d.fin, dstEko: d.eko,
+          tutar: '', aciklama: '',
+          chkAktarilmis: false, chkYedektenGelen: false, chkProje: false, chkProje100: false,
+          chkMevzuatYasak: false, chkSamePurpose: true,
+          chkYedekYeniTertip: false, chkYedekOzelAmac: false, chkYedekAmacUygun: true
+        }
+      };
+    }
+
+    // OCR İşlemleri
+    document.getElementById('ocrFile').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) resimOku(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    window.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (const item of items) {
+        if (item.type.indexOf('image') === 0) {
+          resimOku(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    async function resimOku(file) {
+      const prog = document.getElementById('ocrProgress');
+      const resBox = document.getElementById('ocrResults');
+      prog.style.display = 'block';
+      resBox.style.display = 'none';
+      prog.textContent = '⏳ Resim okunuyor (Tesseract OCR hazırlanıyor)...';
+
+      try {
+        const { data: { text } } = await Tesseract.recognize(file, 'tur+eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              prog.textContent = `⏳ Metin çözümleniyor: %${Math.round(m.progress * 100)}`;
+            }
+          }
+        });
+
+        const satirlar = text.split('\n').map(l => l.trim()).filter(Boolean);
+        const tertipRegex = /41113(?:\.\d{1,4}){9,10}/g;
+        const tutarRegex = /\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g;
+
+        ocrListe = [];
+        for (const satir of satirlar) {
+          const tertipler = satir.match(tertipRegex);
+          if (tertipler && tertipler.length >= 2) {
+            const tutarlar = satir.match(tutarRegex);
+            const tutar = tutarlar ? tutarlar[tutarlar.length - 1] : '';
+            const kontrol = hizliYetkiHesapla(tertipler[0], tertipler[1]);
+            if (kontrol.formData) kontrol.formData.tutar = tutar;
+            ocrListe.push({
+              tarih: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }),
+              srcTertip: tertipler[0],
+              dstTertip: tertipler[1],
+              tutar,
+              durum: kontrol.durum,
+              yetki: kontrol.yetki,
+              aciklama: 'Resimden okundu',
+              isYedekKaynak: kontrol.isYedekKaynak,
+              yeniTertip: false,
+              formData: kontrol.formData
+            });
+          }
+        }
+
+        prog.style.display = 'none';
+        if (!ocrListe.length) {
+          alert('Resimde 41113 ile başlayan çift tertip satırı algılanamadı. Lütfen daha net bir ekran görüntüsü deneyin.');
+          return;
+        }
+        ocrTabloCiz();
+        resBox.style.display = 'block';
+      } catch (err) {
+        prog.style.display = 'none';
+        alert('Resim okunurken bir hata oluştu: ' + err.message);
+      }
+    }
+
+    function ocrTabloCiz() {
+      const toplam = ocrListe.reduce((acc, i) => acc + parseTutar(i.tutar), 0);
+      document.getElementById('ocrSummaryText').textContent =
+        `✅ ${ocrListe.length} kalem okundu ve kontrol edildi — Toplam: ${formatTutar(toplam)} TL`;
+      document.getElementById('ocrBody').innerHTML = ocrListe.map((item, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${item.srcTertip}</td>
+          <td>${item.dstTertip}</td>
+          <td>${item.tutar || '-'}</td>
+          <td class="tag-${item.durum}">${item.yetki}</td>
+          <td><button class="btn-small btn-danger" onclick="ocrSatirSil(${idx})">Sil</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function ocrSatirSil(idx) {
+      ocrListe.splice(idx, 1);
+      if (!ocrListe.length) ocrTemizle();
+      else ocrTabloCiz();
+    }
+
+    function ocrTemizle() {
+      ocrListe = [];
+      document.getElementById('ocrResults').style.display = 'none';
+    }
+
+    function ocrSepeteEkle() {
+      const uygunlar = ocrListe.filter(i => i.durum !== 'err');
+      topluListe.push(...uygunlar);
+      sepetSakla();
+      sepetiCiz();
+      alert(`${uygunlar.length} uygun kalem Toplu Yazı Sepetine eklendi.`);
+      ocrTemizle();
+      document.getElementById('batchCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function ocrGecmiseKaydet() {
+      const list = gecmisGetir();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...ocrListe, ...list].slice(0, 100)));
+      gecmisiCiz();
+      alert(`${ocrListe.length} kalem Geçmiş Kontroller tablosuna kaydedildi.`);
+      ocrTemizle();
+      document.getElementById('historyCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function sepetGetir() {
